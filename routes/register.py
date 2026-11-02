@@ -85,6 +85,9 @@ def save_registration(ticket, name, phone):
             # Phone and email each identify one person, so a phone already owned by another email is refused.
             if by_phone and by_phone["email"] and email and by_phone["email"] != email:
                 return ("This phone number is already registered with a different email address. " + CONTACT_YPF), None
+            # A person registered at the gate without email can't be taken over by someone typing their phone number.
+            if by_phone and not by_phone["email"] and email:
+                return ("This phone number is already registered to someone else. " + CONTACT_YPF), None
 
             existing = by_email or by_phone
             if existing:

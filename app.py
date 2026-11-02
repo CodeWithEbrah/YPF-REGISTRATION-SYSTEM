@@ -46,8 +46,8 @@ app.jinja_env.globals["icon"] = lambda name, cls="": Markup(
 # and guest links (which carry the private token) are never sent to other websites.
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "font-src 'self'; img-src 'self' data:; connect-src 'self'; "
         "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
     ),
     "X-Frame-Options": "DENY",
@@ -101,8 +101,8 @@ def cron_daily():
     secret = os.environ.get("CRON_SECRET")
     if not secret or not secrets.compare_digest(request.headers.get("Authorization", ""), f"Bearer {secret}"):
         abort(401)
+    run("delete from rate_limits where window_start < now() - interval '1 day'")  # first: quick and always done
     synced, tried = retry_failed_syncs()
-    run("delete from rate_limits where window_start < now() - interval '1 day'")
     return {"brevo_synced": synced, "brevo_tried": tried}
 
 

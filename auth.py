@@ -1,5 +1,7 @@
 """Login for admins and staff, page protection, and protection against forged form posts."""
+import hashlib
 import secrets
+import time
 from functools import wraps
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
@@ -9,6 +11,8 @@ from db import add_failure, is_blocked, one, run
 
 bp = Blueprint("auth", __name__)
 DUMMY_HASH = generate_password_hash("not-a-real-password")
+IDLE_LIMIT = 30 * 60  # log out after 30 minutes without activity
+BACKGROUND_ENDPOINTS = {"gate.live_counts"}  # automatic refreshes are not someone using the system
 
 
 def safe_next(target, fallback="admin.home"):
@@ -30,9 +34,18 @@ def login_required(role=None):
         def wrapper(*args, **kwargs):
             if "user_id" not in session:
                 return redirect(url_for("auth.login", next=request.path))
+            now = time.time()
+            if now - session.get("seen", now) > IDLE_LIMIT:
+                session.clear()
+                flash("You were logged out after 30 minutes without activity. Please log in again.", "warning")
+                return redirect(url_for("auth.login", next=request.path))
+            if request.endpoint not in BACKGROUND_ENDPOINTS:
+                session["seen"] = now
             # Re-check the account each time, so a deactivated account stops working straight away.
-            user = one("select role, active, must_change_password from users where id = %s", (session["user_id"],))
-            if not user or not user["active"]:
+            user = one("select role, active, must_change_password, password_hash from users where id = %s",
+                       (session["user_id"],))
+            # A password change or reset ends every other session (e.g. a stolen login) on its next click.
+            if not user or not user["active"] or session.get("pw") != password_marker(user["password_hash"]):
                 session.clear()
                 return redirect(url_for("auth.login"))
             session["role"] = user["role"]
@@ -46,6 +59,11 @@ def login_required(role=None):
     return decorator
 
 
+def password_marker(password_hash):
+    """A short fingerprint of the current password, kept in the session. It changes whenever the password does."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+
+
 def csrf_token():
     """A per-session secret put in every staff/admin form, so other websites cannot post forms as you."""
     if "csrf" not in session:
@@ -57,18 +75,19 @@ def check_csrf():
     """Runs before every request. Only logged-in POSTs need the check (the guest form is protected by its link)."""
     if request.method == "POST" and "user_id" in session and request.blueprint != "register":
         sent = request.form.get("csrf") or request.headers.get("X-CSRF", "")
-        if not secrets.compare_digest(sent, session.get("csrf", "")):
+        if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
             abort(400, "This form has expired. Please go back, refresh the page and try again.")
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        key = "login:" + client_ip()
-        if is_blocked(key, limit=10):
+        email = request.form.get("email", "").strip().lower()
+        # Limit wrong attempts per network and per account (guessing one account from many networks).
+        key, account_key = "login:" + client_ip(), "login-account:" + email
+        if is_blocked(key, limit=10) or is_blocked(account_key, limit=20):
             flash("Too many wrong attempts. Please wait 10 minutes and try again.", "error")
             return render_template("login.html"), 429
-        email = request.form.get("email", "").strip().lower()
         user = one("select * from users where email = %s and active", (email,))
         # Check a password even for unknown emails, so response time doesn't reveal which emails have accounts.
         typed = request.form.get("password", "")
@@ -79,9 +98,11 @@ def login():
         if user and password_ok:
             session.clear()
             session.permanent = True
-            session.update(user_id=user["id"], name=user["name"], role=user["role"])
+            session.update(user_id=user["id"], name=user["name"], role=user["role"], seen=time.time(),
+                           pw=password_marker(user["password_hash"]))
             return redirect(safe_next(request.args.get("next", "")))
         add_failure(key)
+        add_failure(account_key)
         flash("Wrong email or password.", "error")
     return render_template("login.html")
 
@@ -109,11 +130,20 @@ def change_password():
         elif check_password_hash(user["password_hash"], new):
             flash("Please choose a password different from the current one.", "error")
         else:
+            new_hash = generate_password_hash(new)
             run("update users set password_hash = %s, must_change_password = false where id = %s",
-                (generate_password_hash(new), session["user_id"]))
+                (new_hash, session["user_id"]))
+            session["pw"] = password_marker(new_hash)  # this session stays logged in; all others are ended
             flash("Your new password is saved.", "success")
             return redirect(url_for("admin.home"))
     return render_template("change_password.html", first_time=user["must_change_password"])
+
+
+@bp.route("/account/ping")
+@login_required()
+def ping():
+    """Called by the browser while someone is clicking or typing, so reading a page counts as activity."""
+    return "", 204
 
 
 @bp.route("/logout", methods=["POST"])

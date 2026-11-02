@@ -23,7 +23,9 @@ document.querySelectorAll("form[data-live-search]").forEach((form) => {
       const url = form.action + "?" + new URLSearchParams(new FormData(form));
       const mine = ++latest;
       try {
-        const html = await (await fetch(url)).text();
+        const response = await fetch(url);
+        if (response.redirected && new URL(response.url).pathname === "/login") { location.assign(response.url); return; }
+        const html = await response.text();
         if (mine !== latest) return; // a newer search has started
         const fresh = new DOMParser().parseFromString(html, "text/html").getElementById(id);
         // Look the results area up each time: the previous one has been replaced by an earlier search.
@@ -43,6 +45,20 @@ bindRows(document);
 
 // Buttons marked data-print open the print dialog.
 document.querySelectorAll("[data-print]").forEach((el) => el.addEventListener("click", () => window.print()));
+
+// Auto-logout after 30 minutes without clicks, typing or scrolling (the server enforces the same limit).
+if (document.body.classList.contains("app")) {
+  const IDLE_MS = 30 * 60 * 1000, PING_MS = 5 * 60 * 1000;
+  let idleTimer, lastPing = Date.now();
+  const restart = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => location.assign("/admin/"), IDLE_MS + 5000); // the server then shows the login page
+    if (Date.now() - lastPing > PING_MS) { lastPing = Date.now(); fetch("/account/ping").catch(() => {}); }
+  };
+  ["click", "keydown", "input", "scroll", "touchstart"].forEach((type) =>
+    addEventListener(type, restart, { passive: true, capture: true }));
+  restart();
+}
 
 // Buttons marked data-confirm ask before submitting.
 document.querySelectorAll("[data-confirm]").forEach((el) =>

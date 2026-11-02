@@ -86,6 +86,9 @@ MEMBER_COLUMNS = {
 }
 
 
+MAX_IMPORT_ROWS = 50_000
+
+
 def parse_members_file(data, filename):
     """Read a members file (Brevo CSV export or an Excel .xlsx sheet).
 
@@ -100,13 +103,18 @@ def parse_members_file(data, filename):
             sheet = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
         except Exception as e:  # not a real Excel file, or a damaged one
             raise ValueError("This Excel file could not be opened. Save it again as .xlsx and try once more.") from e
+        # Fixed limits: a tiny but hostile file can claim millions of rows and columns and exhaust memory.
         rows = [["" if v is None else str(int(v)) if isinstance(v, float) and v.is_integer() else str(v) for v in row]
-                for row in sheet.iter_rows(values_only=True)]
+                for row in sheet.iter_rows(max_row=MAX_IMPORT_ROWS, max_col=30, values_only=True)]
         rows = [r for r in rows if any(cell.strip() for cell in r)]  # drop empty rows
     else:
         text = data.decode("utf-8-sig", errors="replace")
         first_line = text.split("\n", 1)[0]
-        rows = list(csv.reader(io.StringIO(text), delimiter=";" if first_line.count(";") > first_line.count(",") else ","))
+        try:
+            rows = list(csv.reader(io.StringIO(text), delimiter=";" if first_line.count(";") > first_line.count(",") else ","))
+        except csv.Error as e:
+            raise ValueError("This CSV file could not be read. Export it again from Brevo or Excel and try once more.") from e
+        rows = rows[:MAX_IMPORT_ROWS]
     if not rows:
         raise ValueError("The file is empty.")
 

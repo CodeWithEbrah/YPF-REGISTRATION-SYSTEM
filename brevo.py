@@ -39,14 +39,21 @@ def _post(path, payload, timeout=10):
         raise BrevoError(f"Could not reach Brevo: {e}") from e
 
 
-def save_contact(name, email, phone, list_id=None):
+def save_contact(name, email, phone, list_id=None, timeout=10):
     """Create the contact in Brevo, or update it if it already exists (no duplicates)."""
     payload = {"attributes": {"FIRSTNAME": name, "SMS": phone}, "updateEnabled": True}
     if email:
         payload["email"] = email
     if list_id:
         payload["listIds"] = [list_id]
-    _post("/contacts", payload)
+    _post("/contacts", payload, timeout)
+
+
+def _template_id(template_env_var):
+    template_id = os.environ.get(template_env_var, "")
+    if not template_id.isdigit():
+        raise BrevoError(f"{template_env_var} is not set to a Brevo template number")
+    return int(template_id)
 
 
 def send_template(template_env_var, to_email, to_name, params, timeout=10):
@@ -55,17 +62,26 @@ def send_template(template_env_var, to_email, to_name, params, timeout=10):
     template_env_var names the environment variable holding the template's number.
     In the template, use {{ params.NAME }}, {{ params.LINK }}, {{ params.EVENT }} etc.
     """
-    template_id = os.environ.get(template_env_var, "")
-    if not template_id.isdigit():
-        raise BrevoError(f"{template_env_var} is not set to a Brevo template number")
     _post("/smtp/email", {
-        "templateId": int(template_id),
+        "templateId": _template_id(template_env_var),
         "to": [{"email": to_email, "name": to_name}],
         "params": params,
     }, timeout)
 
 
-def sync_attendee(attendee_id):
+def send_template_batch(template_env_var, recipients, timeout=15):
+    """Send the same template to many people in ONE request, each with their own params.
+
+    recipients: list of (email, name, params). Brevo accepts up to 1000 per request.
+    """
+    _post("/smtp/email", {
+        "templateId": _template_id(template_env_var),
+        "messageVersions": [{"to": [{"email": email, "name": name}], "params": params}
+                            for email, name, params in recipients],
+    }, timeout)
+
+
+def sync_attendee(attendee_id, timeout=4):
     """Send one attendee to Brevo and record the result. Returns True on success.
 
     Never raises: a guest's registration must succeed even when Brevo is down.
@@ -81,7 +97,7 @@ def sync_attendee(attendee_id):
         (attendee_id,),
     )
     try:
-        save_contact(a["name"], a["email"], a["phone"], a["list_id"])
+        save_contact(a["name"], a["email"], a["phone"], a["list_id"], timeout)
     except Exception as e:  # any failure must be recorded, not shown to the guest
         run("update attendees set brevo_sync_error = %s where id = %s", (str(e)[:500], attendee_id))
         return False
@@ -90,8 +106,24 @@ def sync_attendee(attendee_id):
 
 
 def retry_failed_syncs(limit=50):
-    """Try again for attendees not yet in Brevo. Returns (succeeded, tried)."""
-    from db import all_rows
+    """Try again for attendees not yet in Brevo. Returns (succeeded, tried).
 
-    ids = [r["id"] for r in all_rows("select id from attendees where brevo_synced_at is null order by id limit %s", (limit,))]
-    return sum(sync_attendee(i) for i in ids), len(ids)
+    Random order, so a few records Brevo always refuses can't block the rest; stops early when
+    Brevo is unreachable, so the daily job never runs past Vercel's time limit.
+    """
+    from db import all_rows, one
+
+    ids = [r["id"] for r in all_rows(
+        "select id from attendees where brevo_synced_at is null order by random() limit %s", (limit,))]
+    succeeded = tried = unreachable_in_a_row = 0
+    for attendee_id in ids:
+        tried += 1
+        if sync_attendee(attendee_id, timeout=3):
+            succeeded += 1
+            unreachable_in_a_row = 0
+            continue
+        error = one("select brevo_sync_error from attendees where id = %s", (attendee_id,))["brevo_sync_error"] or ""
+        unreachable_in_a_row = unreachable_in_a_row + 1 if error.startswith("Could not reach Brevo") else 0
+        if unreachable_in_a_row >= 3:
+            break  # Brevo looks down: try again next time
+    return succeeded, tried

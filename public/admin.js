@@ -23,6 +23,7 @@ async function search() {
   bulk.hidden = true;
   if (q.length < 2) { setNote("Type at least 2 letters to search."); return; }
   const response = await fetch("/admin/contacts/search?q=" + encodeURIComponent(q));
+  if (response.redirected && new URL(response.url).pathname === "/login") { location.assign(response.url); return; }
   if (!response.ok) { setNote("Search failed. Please refresh the page."); return; }
   const contacts = await response.json();
   if (box.value.trim() !== q) return; // a newer search is on its way

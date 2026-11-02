@@ -14,6 +14,7 @@ async function search() {
   const q = box.value.trim();
   if (q.length < 2) { results.replaceChildren(); return; }
   const response = await fetch("/gate/search?q=" + encodeURIComponent(q));
+  if (loggedOut(response)) return;
   if (!response.ok) { show("Search failed. Check the internet connection and try again.", "error"); return; }
   const guests = await response.json();
   if (box.value.trim() !== q) return; // a newer search is on its way
@@ -25,6 +26,12 @@ async function search() {
     return;
   }
   results.replaceChildren(...guests.map(guestRow));
+}
+
+// After a timeout the server answers with the login page: go there instead of showing a confusing error.
+function loggedOut(response) {
+  if (response.redirected && new URL(response.url).pathname === "/login") { location.assign(response.url); return true; }
+  return false;
 }
 
 function icon(name) {
@@ -93,20 +100,34 @@ async function act(action, g) {
   results.querySelectorAll("button").forEach((b) => (b.disabled = true)); // stop double clicks
   try {
     const response = await fetch(`/gate/${action}/${g.id}`, { method: "POST", headers: { "X-CSRF": GATE.csrf } });
+    if (loggedOut(response)) return;
     const data = await response.json();
     show(data.message, data.ok ? "success" : "error");
+    if (data.welcome) sendWelcome(data.welcome, data.message); // in the background: staff don't wait for it
   } catch {
     show("Could not reach the server. Check the internet connection and try again.", "error");
   }
   await Promise.all([search(), refreshCounts()]);
 }
 
+// The welcome email is sent after the check-in has been confirmed; a note appears only if something is off.
+async function sendWelcome(url, checkedInMessage) {
+  try {
+    const response = await fetch(url, { method: "POST", headers: { "X-CSRF": GATE.csrf } });
+    const data = await response.json();
+    if (data.note && note.textContent === checkedInMessage) show(`${checkedInMessage} ${data.note}.`, "success");
+  } catch { /* the check-in itself has already succeeded */ }
+}
+
 async function resend(g) {
-  const form = new FormData();
-  form.append("csrf", GATE.csrf);
-  const response = await fetch(`/admin/tickets/${g.id}/resend`, { method: "POST", body: form });
-  show(response.ok ? `Link email sent again to ${g.name}. Check the Guest list if it does not arrive.` :
-                     "Could not resend the link. Try from the Guest list page.", response.ok ? "success" : "error");
+  try {
+    const response = await fetch(`/admin/tickets/${g.id}/resend`, { method: "POST", headers: { "X-CSRF": GATE.csrf } });
+    if (loggedOut(response)) return;
+    const data = await response.json();
+    show(data.message, data.ok ? "success" : "error");
+  } catch {
+    show("Could not resend the link. Check the internet connection, or try from the Guest list page.", "error");
+  }
 }
 
 function show(text, kind) {
@@ -118,7 +139,7 @@ function show(text, kind) {
 async function refreshCounts() {
   try {
     const response = await fetch("/gate/counts");
-    if (!response.ok) return;
+    if (loggedOut(response) || !response.ok) return;
     const c = await response.json();
     document.getElementById("checked-in").textContent = c.checked_in;
     document.getElementById("registered").textContent = c.registered;

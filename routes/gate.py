@@ -87,7 +87,14 @@ def check_in(ticket_id):
             run("insert into checkin_log (ticket_id, action, staff_user) values (%s, 'check_in', %s)", (ticket_id, staff))
     if not done:
         return jsonify(ok=False, message=why_not_checked_in(ticket_id)), 409
-    return jsonify(ok=True, message=f"{done['name']} is checked in." + send_welcome(ticket_id))
+    # Answer at once; the page then asks for the welcome email separately, so staff never wait for Brevo.
+    return jsonify(ok=True, message=f"{done['name']} is checked in.", welcome=f"/gate/welcome/{ticket_id}")
+
+
+@bp.route("/welcome/<uuid:ticket_id>", methods=["POST"])
+@login_required()
+def welcome(ticket_id):
+    return jsonify(note=send_welcome(ticket_id).strip(" ()"))
 
 
 def why_not_checked_in(ticket_id):
@@ -106,9 +113,11 @@ def send_welcome(ticket_id):
     t = one(
         """select coalesce(a.name, t.name) as name, coalesce(t.email, a.email) as email, e.name as event_name
              from tickets t join events e on e.id = t.event_id left join attendees a on a.id = t.attendee_id
-            where t.id = %s""",
+            where t.id = %s and t.status = 'checked_in'""",
         (ticket_id,),
     )
+    if not t:
+        return ""  # only guests who are checked in get a welcome
     if not t["email"]:
         return " (No email address, so no welcome email.)"
     # Claim the welcome first: if it was already sent (e.g. check-in undone and repeated), stop here.
@@ -116,7 +125,7 @@ def send_welcome(ticket_id):
         return ""
     try:
         send_template("BREVO_WELCOME_TEMPLATE_ID", t["email"], t["name"],
-                      {"NAME": t["name"], "EVENT": t["event_name"]}, timeout=5)
+                      {"NAME": t["name"], "EVENT": t["event_name"]}, timeout=8)
     except BrevoError as e:
         # Release the claim so a later undo + check-in can try again.
         run("update tickets set welcome_sent_at = null where id = %s", (ticket_id,))

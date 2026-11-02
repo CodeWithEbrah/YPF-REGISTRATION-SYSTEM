@@ -10,7 +10,7 @@ from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_t
 from werkzeug.security import generate_password_hash
 
 from auth import login_required, safe_next
-from brevo import BrevoError, retry_failed_syncs, send_template
+from brevo import BrevoError, retry_failed_syncs, send_template, send_template_batch
 from db import all_rows, get_db, one, run
 from helpers import (EAT, clean_email, clean_phone, eat, hash_token, like_pattern, make_token, mask_phone, one_time_code,
                      parse_members_file, registration_link)
@@ -177,12 +177,46 @@ def send_links():
         flash("There is no active event. Create one on the Events page first.", "error")
         return redirect(url_for("admin.send_page"))
     ids = [request.form["only"]] if request.form.get("only") else request.form.getlist("contact_id")
-    contacts = all_rows("select name, email from contacts where id = any(%s)", ([int(i) for i in ids if i.isdigit()],))
+    contacts = all_rows("select name, email from contacts where id = any(%s)",
+                        ([int(i) for i in ids if i.isdigit()][:MAX_BULK],))
     if not contacts:
         flash("Nobody was selected.", "error")
-    for c in contacts:
-        flash(*create_ticket_and_send(event, c["name"] or c["email"], c["email"]))
+    elif len(contacts) == 1:
+        flash(*create_ticket_and_send(event, contacts[0]["name"] or contacts[0]["email"], contacts[0]["email"]))
+    else:
+        flash(*bulk_send(event, contacts))
     return redirect(url_for("admin.send_page"))
+
+
+MAX_BULK = 500  # Brevo takes up to 1000 emails in one request; this keeps each send quick
+
+
+def bulk_send(event, contacts):
+    """Create tickets for many people and email all their links in ONE Brevo request.
+
+    Returns one summary (message, category): one line per person would overflow the browser cookie.
+    """
+    created, skipped = [], []
+    for c in contacts:
+        ticket_id = uuid.uuid4()
+        name = c["name"] or c["email"]
+        if one("""insert into tickets (id, event_id, name, email, token_hash) values (%s, %s, %s, %s, %s)
+                  on conflict (event_id, email) do nothing returning id""",
+               (ticket_id, event["id"], name, c["email"], hash_token(make_token(ticket_id)))):
+            created.append((ticket_id, name, c["email"]))
+        else:
+            skipped.append(name)
+    note = f" {len(skipped)} already had a link and were skipped: {', '.join(skipped[:5])}{'…' if len(skipped) > 5 else ''}." if skipped else ""
+    if not created:
+        return "Everyone selected already has a link for this event." + note, "warning"
+    try:
+        send_template_batch("BREVO_LINK_TEMPLATE_ID",
+                            [(email, name, link_params(ticket_id, name, event)) for ticket_id, name, email in created])
+    except BrevoError as e:
+        return (f"{len(created)} tickets were saved but the emails could not be sent: {e}. "
+                "They show as \"Email not sent\" on the Guest list: press Resend there." + note, "error")
+    run("update tickets set link_sent_at = now() where id = any(%s)", ([t[0] for t in created],))
+    return f"Links sent to {len(created)} guests." + note, "success" if not skipped else "warning"
 
 
 @bp.route("/tickets/manual", methods=["POST"])
@@ -206,10 +240,15 @@ def send_manual():
 def resend(ticket_id):
     ticket = one("select * from tickets where id = %s", (ticket_id,)) or abort(404)
     if ticket["registered_at"]:
-        flash(f"{ticket['name']} has already registered, so the link is used up.", "warning")
+        text, category = f"{ticket['name']} has already registered, so the link is used up.", "warning"
+    elif not ticket["email"]:
+        text, category = f"{ticket['name']} has no email address, so no link can be sent.", "error"
     else:
         event = one("select * from events where id = %s", (ticket["event_id"],))
-        flash(*email_link(ticket_id, ticket["name"], ticket["email"], event))
+        text, category = email_link(ticket_id, ticket["name"], ticket["email"], event)
+    if request.headers.get("X-CSRF"):  # the gate page asks in the background and shows the real result
+        return jsonify(ok=category == "success", message=text)
+    flash(text, category)
     return redirect(safe_next(request.form.get("back", ""), "admin.guests"))
 
 
@@ -230,16 +269,21 @@ def create_ticket_and_send(event, name, email):
     return email_link(ticket_id, name, email, event)
 
 
+def link_params(ticket_id, name, event):
+    """What the Brevo link template can show: {{ params.NAME }}, LINK, EVENT, DATE and VENUE."""
+    return {
+        "NAME": name,
+        "LINK": registration_link(ticket_id),
+        "EVENT": event["name"],
+        "DATE": event["date"].strftime("%A %d %B %Y"),
+        "VENUE": event["venue"],
+    }
+
+
 def email_link(ticket_id, name, email, event):
     """Email the (same) personal link through the Brevo template. Returns (message, category)."""
     try:
-        send_template("BREVO_LINK_TEMPLATE_ID", email, name, {
-            "NAME": name,
-            "LINK": registration_link(ticket_id),
-            "EVENT": event["name"],
-            "DATE": event["date"].strftime("%A %d %B %Y"),
-            "VENUE": event["venue"],
-        })
+        send_template("BREVO_LINK_TEMPLATE_ID", email, name, link_params(ticket_id, name, event), timeout=8)
     except BrevoError as e:
         return (f"The email to {name} ({email}) could not be sent: {e}. "
                 "The ticket is saved; press Resend on the Guest list page to try again.", "error")
@@ -266,8 +310,13 @@ def members():
     q = request.args.get("q", "").strip()
     page = max(request.args.get("page", 1, type=int), 1)
     like = like_pattern(q)
-    where = "(%s = '' or c.name ilike %s or c.email ilike %s or c.profession ilike %s or c.phone ilike %s)"
-    params = (q, like, like, like, like)
+    # Only admins can search by phone: otherwise staff could uncover a masked number digit by digit.
+    if session["role"] == "admin":
+        where = "(%s = '' or c.name ilike %s or c.email ilike %s or c.profession ilike %s or c.phone ilike %s)"
+        params = (q, like, like, like, like)
+    else:
+        where = "(%s = '' or c.name ilike %s or c.email ilike %s or c.profession ilike %s)"
+        params = (q, like, like, like)
     rows = all_rows(
         f"""select c.*,
                    (select count(*) from tickets t where t.email = c.email and t.registered_at is not null) as events

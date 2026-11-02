@@ -78,6 +78,7 @@ create table tickets (
     check ((status = 'checked_in') = (checked_in_at is not null))
 );
 create index tickets_event_status on tickets (event_id, status);
+create index tickets_email on tickets (email);
 
 -- Permanent record of every check-in and undo.
 create table checkin_log (

@@ -80,6 +80,43 @@ def test_bad_excel_file_gives_a_clear_message():
         assert "could not be opened" in str(e)
 
 
+def test_hostile_files_are_refused_or_limited():
+    import re
+    import time
+    import zipfile
+    from io import BytesIO
+    from openpyxl import Workbook
+
+    # A CSV field larger than Python's csv limit gives a clear message instead of a crash.
+    try:
+        parse_members_file(b'EMAIL,NAME\na@b.co,"' + b"x" * 200_000 + b'"\n', "big.csv")
+        assert False
+    except ValueError as e:
+        assert "could not be read" in str(e)
+
+    # A tiny .xlsx that claims to be 16,384 columns x 1,048,576 rows must not exhaust memory.
+    book = Workbook()
+    book.active.append(["EMAIL", "NAME"])
+    book.active.append(["a@b.co", "A"])
+    plain = BytesIO()
+    book.save(plain)
+    hostile = BytesIO()
+    with zipfile.ZipFile(plain) as src, zipfile.ZipFile(hostile, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                data = re.sub(rb'<dimension ref="[^"]*"\s*/>', b'<dimension ref="A1:XFD1048576"/>', data)
+                # one cell in the very last row and column: without limits that means 17 billion cells
+                data = data.replace(b"</sheetData>", b'<row r="1048576"><c r="XFD1048576" t="inlineStr">'
+                                                     b"<is><t>x</t></is></c></row></sheetData>")
+                assert b"XFD1048576" in data, data[:300]
+            dst.writestr(item, data)
+    start = time.time()
+    members, _ = parse_members_file(hostile.getvalue(), "hostile.xlsx")
+    assert members == {"a@b.co": {"name": "A", "phone": None, "profession": None}}
+    assert time.time() - start < 20
+
+
 def test_one_time_code_and_phone_mask():
     code = one_time_code()
     assert len(code) == 9 and code[4] == "-" and not set(code) & set("O0I1L")
