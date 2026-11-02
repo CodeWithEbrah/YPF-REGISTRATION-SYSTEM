@@ -72,6 +72,19 @@ td form { margin: 0; }
 select { display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 a.button { display: inline-block; padding: 14px 20px; font-weight: 600; color: #fff; background: var(--green); border-radius: 8px; text-decoration: none; }
 
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+
+/* Printable guest list */
+.print-table { background: #fff; }
+.print-table td { padding: 6px 8px; }
+.tickbox { font-size: 1.4rem; text-align: center; }
+@media print {
+  .topbar, .no-print, .flash { display: none !important; }
+  body { background: #fff; font-size: 12px; }
+  main { padding: 0; max-width: none; }
+  .print-table tr { break-inside: avoid; }
+}
+
 /* Gate page: big and quick to use under pressure */
 .gate-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 24px; }
 .big-count { font-size: 1.3rem; margin: .3em 0; }

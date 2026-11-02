@@ -13,11 +13,16 @@
 <p class="muted">{{ event.date.strftime('%A %d %B %Y') }}{% if event.venue %} · {{ event.venue }}{% endif %}</p>
 
 <div class="counts">
-  <div><b>{{ counts.total }}</b>links created</div>
-  <div><b>{{ counts.waiting }}</b>waiting to register</div>
+  <div><b>{{ counts.links_sent }}</b>links sent</div>
   <div><b>{{ counts.registered + counts.checked_in }}</b>registered</div>
   <div><b>{{ counts.checked_in }}</b>checked in</div>
+  <div><b>{{ counts.waiting }}</b>still waiting to register</div>
 </div>
+<p class="toolbar">
+  <a href="{{ url_for('admin.export_csv') }}">Download guest list (CSV)</a>
+  <a href="{{ url_for('admin.print_list') }}" target="_blank">Printable guest list</a>
+  <a href="{{ url_for('admin.audit') }}">Check-in log</a>
+</p>
 {% if counts.not_emailed %}
 <p class="flash error">{{ counts.not_emailed }} link email(s) failed to send. Find "Email not sent" in the list below and press Resend.</p>
 {% endif %}

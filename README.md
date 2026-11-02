@@ -6,7 +6,7 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 - **Live address:** https://register.ypfkenya.org
 - **Built with:** Python + Flask, HTML/CSS/JS, PostgreSQL on Supabase, hosted on Vercel, emails and contacts through Brevo.
 
-**Status:** Phase 1 (registration side) and Phase 2 (gate check-in) are done. Phase 3 (dashboard and exports) comes next.
+**Status:** all three phases are built: registration side, gate check-in, and dashboard/exports.
 
 ---
 
@@ -36,6 +36,9 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `/admin/` | Admin | Search contacts, send links (one or many), add a guest by hand, Resend, guest list with status filter, Brevo retry |
 | `/admin/contacts/import` | Admin | Upload the Brevo contacts CSV |
 | `/admin/events` | Admin | Create events, choose the active event, set the Brevo list |
+| `/admin/export.csv` | Admin | Download the full guest list with statuses (opens in Excel) |
+| `/admin/print` | Admin | Printable guest list with tick boxes, the backup if the venue internet fails |
+| `/admin/audit` | Admin | Every check-in and undo, with staff name and time |
 | `/admin/users` | Admin | Create staff/admin accounts, switch them off, set new passwords |
 | `/gate/` | Admin, staff | Search by name, Check in, Undo, live count |
 | `/gate/register` | Admin | Register a guest at the gate (unused link, or no ticket / no email) |
@@ -143,7 +146,17 @@ To run the automatic checks: `pip install pytest` then `python -m pytest`.
 
 Registering through a test link creates a real Brevo contact for that email (yourself), so test with your own addresses.
 
-## 8. How the important rules are enforced
+## 8. Dry run with the team (about a week before the event)
+
+1. Create a test event, make it active, and give every gate staff member their own account.
+2. Send links to 5–10 test guests (team members' own emails). Each registers on their phone.
+3. Staff log in on the laptops they will use at the gate. Check everyone in; try Undo; have two people check in the same guest at the same moment.
+4. Confirm the welcome emails arrive once only, and look at the Check-in log.
+5. Try "Register a guest on the spot" for someone with no email.
+6. Download the CSV and print the guest list to check they look right.
+7. Make the **real** event active again. Print a fresh guest list on the morning of the event.
+
+## 9. How the important rules are enforced
 
 - **One ticket per guest per event:** a unique rule in the database on (event, email).
 - **Link used once:** registration only succeeds while the ticket's `registered_at` is empty. That check runs inside the database, so two submissions at the same moment cannot both win.

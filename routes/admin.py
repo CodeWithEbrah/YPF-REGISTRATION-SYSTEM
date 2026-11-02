@@ -1,14 +1,16 @@
 """Admin pages: contacts import, sending links, the guest status list and events."""
+import csv
+import io
 import uuid
-from datetime import date
+from datetime import date, datetime
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
 
 from auth import login_required
 from brevo import BrevoError, retry_failed_syncs, send_template
 from db import all_rows, get_db, one, run
-from helpers import clean_email, eat, hash_token, like_pattern, make_token, parse_contacts_csv, registration_link
+from helpers import EAT, clean_email, eat, hash_token, like_pattern, make_token, parse_contacts_csv, registration_link
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -32,7 +34,7 @@ def home():
             (event["id"], status, status),
         )
         counts = one(
-            """select count(*) as total,
+            """select count(*) filter (where link_sent_at is not null) as links_sent,
                       count(*) filter (where status = 'link_sent') as waiting,
                       count(*) filter (where status = 'registered') as registered,
                       count(*) filter (where status = 'checked_in') as checked_in,
@@ -191,6 +193,66 @@ def import_contacts():
         return redirect(url_for("admin.import_contacts"))
     total = one("select count(*) as n, max(updated_at) as last from contacts")
     return render_template("import.html", total=total)
+
+
+def guest_list(event_id):
+    """Every ticket of an event with the guest's latest details, sorted by name. Used by the export and print pages."""
+    return all_rows(
+        """select coalesce(a.name, t.name) as name, coalesce(t.email, a.email) as email, a.phone, t.status,
+                  t.link_sent_at, t.registered_at, t.checked_in_at, t.checked_in_by, t.welcome_sent_at
+             from tickets t left join attendees a on a.id = t.attendee_id
+            where t.event_id = %s
+            order by lower(coalesce(a.name, t.name))""",
+        (event_id,),
+    )
+
+
+def spreadsheet_safe(value):
+    """Stop spreadsheet programs from treating a cell like '=...' or '+254...' as a formula."""
+    value = "" if value is None else str(value)
+    return "'" + value if value[:1] in ("=", "+", "-", "@") else value
+
+
+@bp.route("/export.csv")
+@login_required("admin")
+def export_csv():
+    event = active_event() or abort(404)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Name", "Email", "Phone", "Status", "Link emailed (EAT)", "Registered (EAT)",
+                     "Checked in (EAT)", "Checked in by", "Welcome email sent (EAT)"])
+    for g in guest_list(event["id"]):
+        writer.writerow([spreadsheet_safe(v) for v in (
+            g["name"], g["email"], g["phone"], STATUSES[g["status"]], eat(g["link_sent_at"]), eat(g["registered_at"]),
+            eat(g["checked_in_at"]), g["checked_in_by"], eat(g["welcome_sent_at"]),
+        )])
+    filename = f"guests-{event['date']:%Y-%m-%d}-exported-{datetime.now(EAT):%Y%m%d-%H%M}.csv"
+    # The leading ﻿ lets Excel read names with accents correctly.
+    return Response("﻿" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@bp.route("/print")
+@login_required("admin")
+def print_list():
+    """Paper backup for the gate in case the internet fails at the venue."""
+    event = active_event() or abort(404)
+    return render_template("print.html", event=event, guests=guest_list(event["id"]),
+                           statuses=STATUSES, printed_at=datetime.now(EAT))
+
+
+@bp.route("/audit")
+@login_required("admin")
+def audit():
+    event = active_event() or abort(404)
+    rows = all_rows(
+        """select l.action, l.staff_user, l.timestamp, t.name
+             from checkin_log l join tickets t on t.id = l.ticket_id
+            where t.event_id = %s
+            order by l.timestamp desc limit 1000""",
+        (event["id"],),
+    )
+    return render_template("audit.html", event=event, rows=rows)
 
 
 @bp.route("/users", methods=["GET", "POST"])

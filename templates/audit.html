@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Check-in log – YPF{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+<h1>Check-in log</h1>
+<p class="muted">{{ event.name }}. Every check-in and undo, newest first. This record can never be changed.</p>
+<section class="card">
+  <div class="table-wrap">
+  <table>
+    <tr><th>Time (EAT)</th><th>Guest</th><th>Action</th><th>Staff</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.timestamp|eat }}</td>
+      <td>{{ r.name }}</td>
+      <td>{% if r.action == 'check_in' %}<span class="good">Checked in</span>{% else %}<span class="bad">Undone</span>{% endif %}</td>
+      <td>{{ r.staff_user }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="muted">No check-ins yet.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+{% endblock %}
