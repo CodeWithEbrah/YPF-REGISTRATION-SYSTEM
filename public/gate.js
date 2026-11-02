@@ -2,6 +2,7 @@
 const box = document.getElementById("gate-search");
 const results = document.getElementById("gate-results");
 const note = document.getElementById("gate-message");
+const GATE = { csrf: results.dataset.csrf, isAdmin: Boolean(results.dataset.admin) };
 let timer;
 
 box.addEventListener("input", () => {
@@ -66,14 +67,16 @@ function guestRow(g) {
     actions.append(button("Undo", "btn btn-lg", "undo", () => {
       if (confirm(`Undo the check-in for ${g.name}?`)) act("undo", g);
     }));
-  } else if (GATE.isAdmin) {
-    const register = el("a", "btn btn-primary btn-lg");
-    register.href = "/gate/register?ticket=" + g.id;
-    register.append(icon("user-plus"), "Register now");
-    actions.append(register);
-    if (g.has_email) actions.append(button("Resend link", "btn btn-lg", "mail", () => resend(g)));
   } else {
-    actions.append(el("span", "pill pill-error", "Ask an admin to register them"));
+    if (GATE.isAdmin) {
+      const register = el("a", "btn btn-primary btn-lg");
+      register.href = "/gate/register?ticket=" + g.id;
+      register.append(icon("user-plus"), "Register now");
+      actions.append(register);
+    } else {
+      actions.append(el("span", "pill pill-error", "Ask an admin to register them"));
+    }
+    if (g.has_email) actions.append(button("Resend link", "btn btn-lg", "mail", () => resend(g)));
   }
   row.append(who, actions);
   return row;

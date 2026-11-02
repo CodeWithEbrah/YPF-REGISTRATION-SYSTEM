@@ -33,11 +33,11 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | Address | Who | What |
 |---|---|---|
 | `/login` | Admin, staff | Log in |
-| `/admin/` | Admin | Dashboard: totals, progress, latest registrations, things needing attention, Brevo retry |
-| `/admin/send` | Admin | Search contacts, send links (one or many), add a guest by hand |
-| `/admin/guests` | Admin | Guest list with status filter and Resend |
+| `/admin/` | Admin, staff | Dashboard: totals, registrations per day, progress, link-to-arrival funnel, arrivals per half hour, latest registrations. Admins also see check-ins by staff, average time to register, things needing attention and the Brevo retry |
+| `/admin/send` | Admin, staff | Search contacts, send links (one or many), add a guest by hand |
+| `/admin/guests` | Admin, staff | Guest list with status filter and Resend |
 | `/admin/contacts/import` | Admin | Upload the Brevo contacts CSV |
-| `/admin/events` | Admin | Create events, choose the active event, set the Brevo list |
+| `/admin/events` | Admin | Create and edit events (name, date, venue), choose the active event, set the Brevo list |
 | `/admin/export.csv` | Admin | Download the full guest list with statuses (opens in Excel) |
 | `/admin/print` | Admin | Printable guest list with tick boxes, the backup if the venue internet fails |
 | `/admin/audit` | Admin | Every check-in and undo, with staff name and time |
@@ -171,5 +171,13 @@ Registering through a test link creates a real Brevo contact for that email (you
 - **Welcome email once:** the ticket's `welcome_sent_at` is claimed before sending, so an undo and repeat check-in never sends a second email. If Brevo fails, the check-in still succeeds; the failure is written to Vercel's Runtime Logs and the claim is released.
 - **Audit log:** every check-in and undo is written to `checkin_log`, which the database refuses to edit or delete.
 - **Switched-off accounts** stop working on their next click, even if they are still logged in.
+- **Browser protections:** every page sends a strict Content-Security-Policy (only the site's own scripts can run, so there is no inline JavaScript in the templates), refuses to be shown inside other sites, never sends the private link address to other websites, and tells the browser not to keep pages after logout (`no-store`).
+- **Login:** wrong email and wrong password take the same time to reject, so nobody can discover which emails have accounts.
+
+## 10. Speed
+
+- `vercel.json` runs the app in Paris (`cdg1`), next to the Supabase database (`eu-west-3`). If you ever move the database to another region, change `regions` to the Vercel region closest to it.
+- Database connections are kept open between requests (`psycopg-pool`) instead of reconnecting for every page.
+- CSS and JavaScript are cached by browsers for a year; each deploy changes their address (`?v=...`), so updates still arrive at once.
 
 The Vercel free (Hobby) plan allows the automatic retry only once a day. On Vercel Pro you could make it hourly by changing `schedule` in `vercel.json` to `0 * * * *`.

@@ -18,10 +18,12 @@
       <a href="{{ url_for('admin.guests', status='registered') }}" class="{{ 'on' if status == 'registered' }}">Registered <b>{{ counts.registered }}</b></a>
       <a href="{{ url_for('admin.guests', status='checked_in') }}" class="{{ 'on' if status == 'checked_in' }}">Checked in <b>{{ counts.checked_in }}</b></a>
     </nav>
+    {% if session.role == 'admin' %}
     <div class="head-actions">
       <a class="btn btn-sm" href="{{ url_for('admin.export_csv') }}">{{ icon('download') }}CSV</a>
       <a class="btn btn-sm" href="{{ url_for('admin.print_list') }}" target="_blank">{{ icon('printer') }}Print</a>
     </div>
+    {% endif %}
   </div>
   <div class="table-wrap">
   <table>
@@ -39,6 +41,7 @@
         {% if t.status == 'link_sent' and t.email %}
         <form method="post" action="{{ url_for('admin.resend', ticket_id=t.id) }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="back" value="{{ request.full_path }}">
           <button class="btn btn-sm">{{ icon('mail') }}Resend</button>
         </form>
         {% endif %}

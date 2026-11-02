@@ -4,6 +4,7 @@ Vercel finds the Flask `app` in this file and runs it as one serverless function
 Locally: `python app.py`, then open http://localhost:5000
 """
 import os
+import secrets
 from datetime import datetime, timedelta
 
 from flask import Flask, abort, redirect, request, session, url_for
@@ -29,13 +30,41 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
     MAX_CONTENT_LENGTH=4 * 1024 * 1024,  # Vercel refuses request bodies over 4.5 MB anyway
 )
+# Browsers keep CSS/JS for a year (vercel.json); the version in the address changes with every deploy.
+ASSET_VERSION = os.environ.get("VERCEL_GIT_COMMIT_SHA", "dev")[:8]
 app.jinja_env.filters["eat"] = eat
 app.jinja_env.globals["csrf_token"] = csrf_token
 app.jinja_env.globals["now"] = lambda: datetime.now(EAT)
+app.jinja_env.globals["asset"] = lambda path: f"{path}?v={ASSET_VERSION}"
 # {{ icon("search") }} draws a line icon from public/icons.svg
 app.jinja_env.globals["icon"] = lambda name, cls="": Markup(
-    f'<svg class="icon {cls}" aria-hidden="true"><use href="/icons.svg#{name}"/></svg>'
+    f'<svg class="icon {cls}" aria-hidden="true"><use href="/icons.svg?v={ASSET_VERSION}#{name}"/></svg>'
 )
+
+# Browser security rules for every page: only our own scripts run, the site can't be framed,
+# and guest links (which carry the private token) are never sent to other websites.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+        "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    ),
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Strict-Transport-Security": "max-age=63072000",
+    "Cache-Control": "no-store",  # pages hold personal data: never keep them in the browser after logout
+}
+
+
+@app.after_request
+def add_security_headers(response):
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
 REQUIRED_SETTINGS = ["DATABASE_URL", "SECRET_KEY", "TOKEN_SECRET", "BASE_URL"]
 
 
@@ -62,14 +91,14 @@ app.register_blueprint(gate_bp)
 def home():
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
-    return redirect(url_for("admin.home" if session["role"] == "admin" else "gate.home"))
+    return redirect(url_for("admin.home"))
 
 
 @app.route("/cron/daily")
 def cron_daily():
     """Run once a day by Vercel Cron (see vercel.json): retry failed Brevo syncs and tidy up."""
     secret = os.environ.get("CRON_SECRET")
-    if not secret or request.headers.get("Authorization") != f"Bearer {secret}":
+    if not secret or not secrets.compare_digest(request.headers.get("Authorization", ""), f"Bearer {secret}"):
         abort(401)
     synced, tried = retry_failed_syncs()
     run("delete from rate_limits where window_start < now() - interval '1 day'")

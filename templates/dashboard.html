@@ -3,19 +3,47 @@
 {% block title %}Dashboard – YPF Events{% endblock %}
 {% block heading %}Dashboard{% endblock %}
 {% block sub %}{% if event %}{{ event.name }} · {{ event.date.strftime('%d %B %Y') }}{% endif %}{% endblock %}
+
+{#- Column chart: bars as % of the tallest, hover/focus shows the exact figures, table view for screen readers. -#}
+{% macro column_chart(chart, title, dense=false) %}
+<div class="colchart" role="group" aria-label="{{ title }}">
+  <div class="plot">
+    <span class="y-top">{{ chart.top }}</span>
+    <div class="cols {{ 'dense' if dense }}">
+      {% for b in chart.bars %}
+      <div class="col" tabindex="0" aria-label="{{ b.tip }}">
+        <div class="bar-area"><span class="bar" style="height: {{ b.pct }}%"></span></div>
+        <span class="col-label">{{ b.label }}</span>
+        <span class="tip" role="tooltip">{{ b.tip }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  <details class="table-view">
+    <summary>Show as table</summary>
+    <ul>{% for b in chart.bars %}<li>{{ b.tip }}</li>{% endfor %}</ul>
+  </details>
+</div>
+{% endmacro %}
+
 {% block body %}
 {% if not event %}
 <div class="card empty-state">
   <span class="card-icon">{{ icon('calendar') }}</span>
   <h2>No active event</h2>
+  {% if is_admin %}
   <p class="muted">Create an event and press "Make active" to start sending registration links.</p>
   <a class="btn btn-primary" href="{{ url_for('admin.events') }}">{{ icon('plus') }}Go to Events</a>
+  {% else %}
+  <p class="muted">An admin needs to open an event before links can be sent.</p>
+  {% endif %}
 </div>
 {% else %}
 {% if event.is_test %}<p class="test-banner">Test event – links sent now are for testing only</p>{% endif %}
 
 {% set reg_total = counts.registered + counts.checked_in %}
 {% macro pct(part, whole) %}{{ (100 * part / whole)|round|int if whole else 0 }}{% endmacro %}
+
 <div class="stats">
   <div class="stat">
     <span class="stat-icon">{{ icon('send') }}</span>
@@ -25,7 +53,7 @@
   <div class="stat">
     <span class="stat-icon">{{ icon('check-circle') }}</span>
     <div><p class="stat-label">Registered</p><p class="stat-value">{{ reg_total }}</p>
-      <p class="stat-sub"><b>{{ pct(reg_total, counts.total) }}%</b> of tickets</p></div>
+      <p class="stat-sub"><b>{{ pct(reg_total, counts.links_sent) }}%</b> of links sent</p></div>
   </div>
   <div class="stat">
     <span class="stat-icon">{{ icon('user-check') }}</span>
@@ -39,7 +67,24 @@
   </div>
 </div>
 
+<div class="mini-stats">
+  <div><span>Registered today</span><b>{{ daily[-1].registered if daily else 0 }}</b></div>
+  <div><span>Links sent today</span><b>{{ daily[-1].sent if daily else 0 }}</b></div>
+  <div><span>Registered, not yet arrived</span><b>{{ counts.registered }}</b></div>
+  {% if is_admin %}
+  <div><span>Average time to register</span>
+    <b>{% if avg_hours is none %}–{% elif avg_hours < 1 %}{{ (avg_hours * 60)|round|int }} min{% elif avg_hours < 48 %}{{ avg_hours|round(1) }} h{% else %}{{ (avg_hours / 24)|round(1) }} days{% endif %}</b></div>
+  {% else %}
+  <div><span>Checked in</span><b>{{ counts.checked_in }}</b></div>
+  {% endif %}
+</div>
+
 <div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Registrations per day</h2><span class="muted small-note">last 14 days</span></div>
+    {{ column_chart(daily_chart, 'Registrations per day, last 14 days') }}
+  </section>
+
   <section class="card">
     <div class="card-head"><h2>Registration progress</h2>
       <a class="link-more" href="{{ url_for('admin.guests') }}">View guest list</a></div>
@@ -47,7 +92,8 @@
     {% set a = 100 * counts.checked_in / t %}
     {% set b = a + 100 * counts.registered / t %}
     <div class="ring-wrap">
-      <div class="ring" style="--a: {{ a }}%; --b: {{ b }}%;">
+      <div class="ring" style="--a: {{ a }}%; --b: {{ b }}%;" role="img"
+           aria-label="{{ counts.checked_in }} checked in, {{ counts.registered }} registered not yet arrived, {{ counts.waiting }} waiting to register">
         <div class="ring-center"><b>{{ counts.total }}</b><span>tickets</span></div>
       </div>
       <ul class="legend">
@@ -57,16 +103,33 @@
       </ul>
     </div>
   </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>From link to arrival</h2></div>
+    {% set top = counts.links_sent or 1 %}
+    <div class="hbars">
+      {% for label, value, prev, cls in [
+          ('Links sent', counts.links_sent, none, 'step-1'),
+          ('Registered', reg_total, counts.links_sent, 'step-2'),
+          ('Checked in', counts.checked_in, reg_total, 'step-3')] %}
+      <div class="hbar-row">
+        <span class="hbar-label">{{ label }}</span>
+        <span class="hbar-track"><span class="hbar {{ cls }}" style="width: {{ (100 * value / top)|round|int }}%"></span></span>
+        <span class="hbar-value"><b>{{ value }}</b>{% if prev is not none %}<small>{{ pct(value, prev) }}% of previous</small>{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
 
   <section class="card">
-    <div class="card-head"><h2>Quick access</h2></div>
-    <div class="quick">
-      <a href="{{ url_for('admin.send_page') }}">{{ icon('send') }}<span>Send registration links</span>{{ icon('chevron-right', 'chev') }}</a>
-      <a href="{{ url_for('gate.home') }}">{{ icon('user-check') }}<span>Open gate check-in</span>{{ icon('chevron-right', 'chev') }}</a>
-      <a href="{{ url_for('admin.import_contacts') }}">{{ icon('upload') }}<span>Import Brevo contacts</span>{{ icon('chevron-right', 'chev') }}</a>
-      <a href="{{ url_for('admin.print_list') }}" target="_blank">{{ icon('printer') }}<span>Printable guest list</span>{{ icon('chevron-right', 'chev') }}</a>
-      <a href="{{ url_for('admin.export_csv') }}">{{ icon('download') }}<span>Download CSV</span>{{ icon('chevron-right', 'chev') }}</a>
-    </div>
+    <div class="card-head"><h2>Arrivals at the gate</h2><span class="muted small-note">check-ins per half hour</span></div>
+    {% if arrivals %}
+    {{ column_chart(arrivals_chart, 'Check-ins per half hour', dense=arrivals|length > 12) }}
+    {% else %}
+    <div class="chart-empty">{{ icon('user-check') }}<p>Arrivals will appear here once guests are checked in.</p></div>
+    {% endif %}
   </section>
 </div>
 
@@ -85,6 +148,38 @@
     {% endfor %}
   </section>
 
+  {% if is_admin %}
+  <section class="card">
+    <div class="card-head"><h2>Check-ins by staff</h2></div>
+    {% if staff %}
+    {% set top = staff[0].n %}
+    <div class="hbars">
+      {% for s in staff %}
+      <div class="hbar-row">
+        <span class="hbar-label">{{ s.name }}</span>
+        <span class="hbar-track"><span class="hbar step-2" style="width: {{ (100 * s.n / top)|round|int }}%"></span></span>
+        <span class="hbar-value"><b>{{ s.n }}</b></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="chart-empty">{{ icon('users') }}<p>Shows how many guests each staff member checked in.</p></div>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="card">
+    <div class="card-head"><h2>Quick access</h2></div>
+    <div class="quick">
+      <a href="{{ url_for('admin.send_page') }}">{{ icon('send') }}<span>Send registration links</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.guests') }}">{{ icon('users') }}<span>Guest list</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('gate.home') }}">{{ icon('user-check') }}<span>Open gate check-in</span>{{ icon('chevron-right', 'chev') }}</a>
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{% if is_admin %}
+<div class="grid-2">
   <section class="card">
     <div class="card-head"><h2>Needs attention</h2></div>
     <div class="list-row">
@@ -110,6 +205,18 @@
       <span class="count-badge">{{ failed_syncs|length }}</span>
     </div>
   </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Quick access</h2></div>
+    <div class="quick">
+      <a href="{{ url_for('admin.send_page') }}">{{ icon('send') }}<span>Send registration links</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('gate.home') }}">{{ icon('user-check') }}<span>Open gate check-in</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.import_contacts') }}">{{ icon('upload') }}<span>Import Brevo contacts</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.print_list') }}" target="_blank">{{ icon('printer') }}<span>Printable guest list</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.export_csv') }}">{{ icon('download') }}<span>Download CSV</span>{{ icon('chevron-right', 'chev') }}</a>
+    </div>
+  </section>
 </div>
+{% endif %}
 {% endif %}
 {% endblock %}

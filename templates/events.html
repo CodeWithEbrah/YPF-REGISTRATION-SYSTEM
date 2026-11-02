@@ -24,7 +24,8 @@
           <button class="btn btn-sm" name="action" value="set_list">Save</button>
         </form>
       </td>
-      <td class="right">
+      <td class="right nowrap">
+        <a class="btn btn-sm" href="{{ url_for('admin.events', edit=e.id) }}#event-form">{{ icon('file-text') }}Edit</a>
         {% if e.active %}<span class="pill pill-checked_in">Active</span>{% else %}
         <form method="post">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -42,19 +43,28 @@
   </div>
 </section>
 
-<section class="card narrow-card">
-  <div class="card-head"><h2>Create an event</h2></div>
+{% set e = editing %}
+<section class="card narrow-card" id="event-form">
+  <div class="card-head">
+    <h2>{% if e %}Edit event{% else %}Create an event{% endif %}</h2>
+    {% if e %}<a class="link-more" href="{{ url_for('admin.events') }}">Cancel</a>{% endif %}
+  </div>
   <form method="post">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <label>Name <input name="name" placeholder="YPF Annual Dinner 2026" required></label>
+    {% if e %}<input type="hidden" name="event_id" value="{{ e.id }}">{% endif %}
+    <label>Name <input name="name" value="{{ e.name if e else '' }}" placeholder="YPF Annual Dinner 2026" required></label>
     <div class="form-row">
-      <label>Date <input name="date" type="date" required></label>
-      <label>Brevo list ID <input name="brevo_list_id" inputmode="numeric" placeholder="optional"></label>
+      <label>Date <input name="date" type="date" value="{{ e.date.isoformat() if e else '' }}" required></label>
+      <label>Brevo list ID <input name="brevo_list_id" value="{{ e.brevo_list_id or '' if e else '' }}" inputmode="numeric" placeholder="optional"></label>
     </div>
-    <label>Venue <input name="venue"></label>
-    <p class="hint">Brevo list ID: in Brevo, Contacts, Lists, the number in the ID column. Registered guests are added to that list.</p>
-    <label class="check"><input type="checkbox" name="is_test" value="yes"> <span>This is a test event (shows a test banner)</span></label>
+    <label>Venue <input name="venue" value="{{ e.venue if e else '' }}"></label>
+    <p class="hint">The name, date and venue appear in the guests' emails. Brevo list ID: in Brevo, Contacts, Lists, the number in the ID column. Registered guests are added to that list.</p>
+    <label class="check"><input type="checkbox" name="is_test" value="yes" {% if e and e.is_test %}checked{% endif %}> <span>This is a test event (shows a test banner)</span></label>
+    {% if e %}
+    <button class="btn btn-primary btn-block" name="action" value="update">{{ icon('check') }}Save changes</button>
+    {% else %}
     <button class="btn btn-primary btn-block" name="action" value="create">{{ icon('plus') }}Create event</button>
+    {% endif %}
   </form>
 </section>
 {% endblock %}

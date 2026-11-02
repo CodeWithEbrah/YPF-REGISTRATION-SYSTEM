@@ -5,7 +5,7 @@
 {% block sub %}Backup for the gate if the internet fails. Tick guests off by hand, then check them in on the system later.{% endblock %}
 {% block body %}
 <div class="no-print print-actions">
-  <button class="btn btn-primary" onclick="window.print()">{{ icon('printer') }}Print or save as PDF</button>
+  <button class="btn btn-primary" type="button" data-print>{{ icon('printer') }}Print or save as PDF</button>
 </div>
 <section class="card print-sheet">
   <div class="print-head">

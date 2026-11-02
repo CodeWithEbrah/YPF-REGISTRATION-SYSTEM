@@ -1,13 +1,14 @@
-"""Admin pages: contacts import, sending links, the guest status list and events."""
+"""Dashboard, sending links and the guest list (admins and staff), plus admin-only pages:
+contacts import, events, staff accounts and reports."""
 import csv
 import io
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
 
-from auth import login_required
+from auth import login_required, safe_next
 from brevo import BrevoError, retry_failed_syncs, send_template
 from db import all_rows, get_db, one, run
 from helpers import EAT, clean_email, eat, hash_token, like_pattern, make_token, parse_contacts_csv, registration_link
@@ -35,35 +36,94 @@ def ticket_counts(event_id):
 
 
 @bp.route("/")
-@login_required("admin")
+@login_required()
 def home():
-    """Dashboard: totals, progress, latest registrations and anything that needs attention."""
+    """Dashboard for everyone. Staff see the event figures; admins also see system health and staff activity."""
     event = active_event()
-    counts, latest = None, []
+    is_admin = session["role"] == "admin"
+    data = {"counts": None, "latest": [], "daily": [], "arrivals": [], "staff": [], "avg_hours": None, "failed_syncs": [],
+            "daily_chart": None, "arrivals_chart": None}
     if event:
-        counts = ticket_counts(event["id"])
-        latest = all_rows(
-            """select coalesce(a.name, t.name) as name, t.status, t.registered_at
-                 from tickets t left join attendees a on a.id = t.attendee_id
-                where t.event_id = %s and t.registered_at is not null
-                order by t.registered_at desc limit 6""",
-            (event["id"],),
+        data.update(event_analytics(event["id"], is_admin))
+    if is_admin:
+        data["failed_syncs"] = all_rows(
+            "select name, email, brevo_sync_error from attendees where brevo_synced_at is null order by id"
         )
-    failed_syncs = all_rows(
-        "select name, email, brevo_sync_error from attendees where brevo_synced_at is null order by id"
+    return render_template("dashboard.html", event=event, statuses=STATUSES, is_admin=is_admin, **data)
+
+
+def event_analytics(event_id, is_admin):
+    """Figures for the dashboard charts. All days and times are East Africa Time."""
+    data = {"counts": ticket_counts(event_id)}
+    data["latest"] = all_rows(
+        """select coalesce(a.name, t.name) as name, t.status, t.registered_at
+             from tickets t left join attendees a on a.id = t.attendee_id
+            where t.event_id = %s and t.registered_at is not null
+            order by t.registered_at desc limit 6""",
+        (event_id,),
     )
-    return render_template("dashboard.html", event=event, counts=counts, latest=latest,
-                           failed_syncs=failed_syncs, statuses=STATUSES)
+    # Links sent and registrations per day, last 14 days.
+    data["daily"] = all_rows(
+        """select d::date as day,
+                  count(t.id) filter (where (t.registered_at at time zone 'Africa/Nairobi')::date = d::date) as registered,
+                  count(t.id) filter (where (t.link_sent_at at time zone 'Africa/Nairobi')::date = d::date) as sent
+             from generate_series((now() at time zone 'Africa/Nairobi')::date - 13,
+                                  (now() at time zone 'Africa/Nairobi')::date, interval '1 day') d
+             left join tickets t on t.event_id = %s
+                  and ((t.registered_at at time zone 'Africa/Nairobi')::date = d::date
+                    or (t.link_sent_at at time zone 'Africa/Nairobi')::date = d::date)
+            group by d order by d""",
+        (event_id,),
+    )
+    # Check-ins per half hour, with empty half hours filled in (last 24 shown).
+    slots = all_rows(
+        """select date_bin('30 minutes', checked_in_at, timestamptz '2000-01-01') as slot, count(*) as n
+             from tickets where event_id = %s and checked_in_at is not null group by 1 order by 1""",
+        (event_id,),
+    )
+    if slots:
+        found = {r["slot"]: r["n"] for r in slots}
+        start, end = slots[0]["slot"], slots[-1]["slot"]
+        start = max(start, end - timedelta(minutes=30 * 23))
+        data["arrivals"] = [{"slot": start + timedelta(minutes=30 * i), "n": found.get(start + timedelta(minutes=30 * i), 0)}
+                            for i in range(int((end - start) / timedelta(minutes=30)) + 1)]
+    data["daily_chart"] = column_chart(
+        data["daily"], "registered", lambda r: r["day"].strftime("%d"),
+        lambda r: f"{r['day']:%a %d %b}: {r['registered']} registered, {r['sent']} links sent",
+    )
+    data["arrivals_chart"] = column_chart(
+        data["arrivals"], "n", lambda r: eat(r["slot"], "%H:%M"),
+        lambda r: f"{eat(r['slot'], '%H:%M')}–{eat(r['slot'] + timedelta(minutes=30), '%H:%M')}: {r['n']} checked in",
+    )
+    if is_admin:
+        data["staff"] = all_rows(
+            """select checked_in_by as name, count(*) as n from tickets
+                where event_id = %s and status = 'checked_in' group by 1 order by 2 desc limit 8""",
+            (event_id,),
+        )
+        data["avg_hours"] = one(
+            """select extract(epoch from avg(registered_at - link_sent_at)) / 3600 as hours from tickets
+                where event_id = %s and registered_at is not null and link_sent_at is not null""",
+            (event_id,),
+        )["hours"]
+    return data
+
+
+def column_chart(rows, value, label, tip):
+    """Turn rows into bars for the dashboard's column charts: height as % of the tallest bar."""
+    top = max([r[value] for r in rows] + [1])
+    return {"top": top, "bars": [{"value": r[value], "pct": round(100 * r[value] / top), "label": label(r), "tip": tip(r)}
+                                 for r in rows]}
 
 
 @bp.route("/send")
-@login_required("admin")
+@login_required()
 def send_page():
     return render_template("send.html", event=active_event())
 
 
 @bp.route("/guests")
-@login_required("admin")
+@login_required()
 def guests():
     event = active_event()
     status = request.args.get("status", "")
@@ -80,7 +140,7 @@ def guests():
 
 
 @bp.route("/contacts/search")
-@login_required("admin")
+@login_required()
 def search_contacts():
     """Type-ahead search by part of a name or email. Also says if the person already has a ticket."""
     q = request.args.get("q", "").strip()
@@ -106,7 +166,7 @@ def search_contacts():
 
 
 @bp.route("/tickets/send", methods=["POST"])
-@login_required("admin")
+@login_required()
 def send_links():
     """Send links to one contact (the row's button) or every ticked contact (bulk button)."""
     event = active_event()
@@ -123,7 +183,7 @@ def send_links():
 
 
 @bp.route("/tickets/manual", methods=["POST"])
-@login_required("admin")
+@login_required()
 def send_manual():
     """For a paid guest who is not in the contacts copy."""
     event = active_event()
@@ -139,7 +199,7 @@ def send_manual():
 
 
 @bp.route("/tickets/<uuid:ticket_id>/resend", methods=["POST"])
-@login_required("admin")
+@login_required()
 def resend(ticket_id):
     ticket = one("select * from tickets where id = %s", (ticket_id,)) or abort(404)
     if ticket["registered_at"]:
@@ -147,7 +207,7 @@ def resend(ticket_id):
     else:
         event = one("select * from events where id = %s", (ticket["event_id"],))
         flash(*email_link(ticket_id, ticket["name"], ticket["email"], event))
-    return redirect(request.referrer or url_for("admin.guests"))
+    return redirect(safe_next(request.form.get("back", ""), "admin.guests"))
 
 
 def create_ticket_and_send(event, name, email):
@@ -326,22 +386,25 @@ def users():
 def events():
     if request.method == "POST":
         action = request.form.get("action")
-        if action == "create":
-            name = request.form.get("name", "").strip()
+        if action in ("create", "update"):
+            name = " ".join(request.form.get("name", "").split())
             try:
                 event_date = date.fromisoformat(request.form.get("date", ""))
             except ValueError:
                 event_date = None
             list_id = request.form.get("brevo_list_id", "").strip()
+            values = (name, event_date, request.form.get("venue", "").strip(),
+                      bool(request.form.get("is_test")), int(list_id) if list_id.isdigit() else None)
             if not name or not event_date or (list_id and not list_id.isdigit()):
                 flash("Please give the event a name and a date. The Brevo list ID must be a number (or empty).", "error")
-            else:
-                run(
-                    "insert into events (name, date, venue, is_test, brevo_list_id) values (%s, %s, %s, %s, %s)",
-                    (name, event_date, request.form.get("venue", "").strip(),
-                     bool(request.form.get("is_test")), int(list_id) if list_id else None),
-                )
+                return redirect(url_for("admin.events", edit=request.form.get("event_id") or None))
+            if action == "create":
+                run("insert into events (name, date, venue, is_test, brevo_list_id) values (%s, %s, %s, %s, %s)", values)
                 flash(f"Event '{name}' created. Press 'Make active' to open it.", "success")
+            else:
+                run("update events set name = %s, date = %s, venue = %s, is_test = %s, brevo_list_id = %s where id = %s",
+                    values + (request.form.get("event_id"),))
+                flash(f"Event '{name}' saved. Emails sent from now on use the new details.", "success")
         elif action == "activate":
             with get_db().transaction():
                 run("update events set active = false where active")
@@ -359,4 +422,5 @@ def events():
     rows = all_rows(
         "select e.*, (select count(*) from tickets t where t.event_id = e.id) as tickets from events e order by date desc"
     )
-    return render_template("events.html", events=rows)
+    editing = next((e for e in rows if str(e["id"]) == request.args.get("edit")), None)
+    return render_template("events.html", events=rows, editing=editing)

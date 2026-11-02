@@ -31,13 +31,7 @@
 </div>
 
 <div id="gate-message" class="flash" hidden aria-live="assertive"></div>
-<div id="gate-results" class="gate-results"></div>
+<div id="gate-results" class="gate-results" data-csrf="{{ csrf_token() }}" data-admin="{{ 'yes' if session.role == 'admin' else '' }}"></div>
 
-<script>
-  const GATE = {
-    csrf: "{{ csrf_token() }}",
-    isAdmin: {{ 'true' if session.role == 'admin' else 'false' }},
-  };
-</script>
-<script src="/gate.js"></script>
+<script src="{{ asset('/gate.js') }}"></script>
 {% endblock %}

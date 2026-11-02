@@ -1,31 +1,48 @@
-"""Database access. One short-lived connection per web request.
+"""Database access. Each web request borrows one connection from a small pool.
 
 DATABASE_URL must be Supabase's *transaction pooler* address (port 6543).
 The pooler does not support prepared statements, so they are switched off.
+Keeping connections open between requests (while Vercel keeps the app warm) saves
+a slow new secure connection on every page.
 """
 import os
 
-import psycopg
 from flask import g
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+_pool = None
+
+
+def pool():
+    global _pool
+    if _pool is None:
+        _pool = ConnectionPool(
+            os.environ["DATABASE_URL"],
+            min_size=1,
+            max_size=4,
+            max_idle=120,                             # close connections unused for 2 minutes
+            check=ConnectionPool.check_connection,    # replace a connection the server has dropped
+            kwargs={
+                "autocommit": True,          # each statement saves at once; use `with db.transaction():` to group
+                "prepare_threshold": None,   # required by the transaction pooler
+                "row_factory": dict_row,     # rows come back as dicts: row["name"]
+            },
+        )
+    return _pool
 
 
 def get_db():
-    """Open (once per request) and return the database connection."""
+    """Borrow (once per request) and return a database connection."""
     if "db" not in g:
-        g.db = psycopg.connect(
-            os.environ["DATABASE_URL"],
-            autocommit=True,          # each statement saves at once; use `with db.transaction():` to group
-            prepare_threshold=None,   # required by the transaction pooler
-            row_factory=dict_row,     # rows come back as dicts: row["name"]
-        )
+        g.db = pool().getconn()
     return g.db
 
 
 def close_db(_error=None):
     db = g.pop("db", None)
     if db is not None:
-        db.close()
+        pool().putconn(db)  # the pool rolls back anything left unfinished
 
 
 def one(sql, params=()):

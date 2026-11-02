@@ -13,7 +13,7 @@
 
   {% if errors.form %}<div class="flash error">{{ icon('alert') }}<span>{{ errors.form }}</span></div>{% endif %}
 
-  <form method="post" onsubmit="this.querySelector('button').disabled = true">
+  <form method="post" data-once>
     <label>Full name
       <input name="name" value="{{ form.name }}" autocomplete="name" maxlength="100" required>
     </label>

@@ -3,11 +3,19 @@ import secrets
 from functools import wraps
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import add_failure, is_blocked, one
 
 bp = Blueprint("auth", __name__)
+DUMMY_HASH = generate_password_hash("not-a-real-password")
+
+
+def safe_next(target, fallback="admin.home"):
+    """Only follow local paths (never another website) after login or a button press."""
+    if target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return url_for(fallback)
 
 
 def client_ip():
@@ -59,15 +67,13 @@ def login():
             return render_template("login.html"), 429
         email = request.form.get("email", "").strip().lower()
         user = one("select * from users where email = %s and active", (email,))
-        if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+        # Check a password even for unknown emails, so response time doesn't reveal which emails have accounts.
+        password_ok = check_password_hash(user["password_hash"] if user else DUMMY_HASH, request.form.get("password", ""))
+        if user and password_ok:
             session.clear()
             session.permanent = True
             session.update(user_id=user["id"], name=user["name"], role=user["role"])
-            target = request.args.get("next", "")
-            # Only follow local paths, never another website.
-            if not target.startswith("/") or target.startswith("//"):
-                target = url_for("admin.home") if user["role"] == "admin" else url_for("gate.home")
-            return redirect(target)
+            return redirect(safe_next(request.args.get("next", "")))
         add_failure(key)
         flash("Wrong email or password.", "error")
     return render_template("login.html")
