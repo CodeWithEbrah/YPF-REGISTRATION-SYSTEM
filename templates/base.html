@@ -11,10 +11,12 @@
   <header class="topbar">
     <strong>YPF Events</strong>
     <nav>
+      <a href="{{ url_for('gate.home') }}">Gate</a>
       {% if session.role == 'admin' %}
       <a href="{{ url_for('admin.home') }}">Guests</a>
       <a href="{{ url_for('admin.import_contacts') }}">Import contacts</a>
       <a href="{{ url_for('admin.events') }}">Events</a>
+      <a href="{{ url_for('admin.users') }}">Staff accounts</a>
       {% endif %}
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">

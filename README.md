@@ -6,7 +6,7 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 - **Live address:** https://register.ypfkenya.org
 - **Built with:** Python + Flask, HTML/CSS/JS, PostgreSQL on Supabase, hosted on Vercel, emails and contacts through Brevo.
 
-**Status:** Phase 1 (registration side) is done. Phase 2 (gate check-in) and Phase 3 (dashboard and exports) come next.
+**Status:** Phase 1 (registration side) and Phase 2 (gate check-in) are done. Phase 3 (dashboard and exports) comes next.
 
 ---
 
@@ -20,7 +20,8 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `brevo.py` | Saving contacts to Brevo and sending template emails |
 | `helpers.py` | Phone/email cleaning, link tokens, East Africa Time, CSV reading |
 | `routes/register.py` | The public guest page `/register/<token>` |
-| `routes/admin.py` | Admin pages: guests and links, contact import, events |
+| `routes/admin.py` | Admin pages: guests and links, contact import, events, staff accounts |
+| `routes/gate.py` | Gate page: search, check in, undo, live count, welcome email, registering on the spot |
 | `templates/` | The HTML pages |
 | `public/` | CSS and JavaScript (served directly by Vercel) |
 | `sql/schema.sql` | Creates the whole database from scratch |
@@ -35,6 +36,9 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `/admin/` | Admin | Search contacts, send links (one or many), add a guest by hand, Resend, guest list with status filter, Brevo retry |
 | `/admin/contacts/import` | Admin | Upload the Brevo contacts CSV |
 | `/admin/events` | Admin | Create events, choose the active event, set the Brevo list |
+| `/admin/users` | Admin | Create staff/admin accounts, switch them off, set new passwords |
+| `/gate/` | Admin, staff | Search by name, Check in, Undo, live count |
+| `/gate/register` | Admin | Register a guest at the gate (unused link, or no ticket / no email) |
 | `/register/<token>` | Guest | Registration form (only with a valid, unused link) |
 | `/cron/daily` | Vercel only | Retries failed Brevo syncs once a day |
 
@@ -71,6 +75,9 @@ The app connects with the database password only. It does not use any Supabase A
      Make a button whose link is `{{ params.LINK }}`.
    - Save and **activate** the template. Its number (ID) is `BREVO_LINK_TEMPLATE_ID`.
    - YPF can change the wording in Brevo at any time without touching the code.
+7. **Welcome email template:** make a second template the same way, for the email guests get when they
+   are checked in. Placeholders: `{{ params.NAME }}` and `{{ params.EVENT }}`.
+   Its number is `BREVO_WELCOME_TEMPLATE_ID`. It is sent once per guest per event, never twice.
 
 Free plan limit: 300 emails per day (links and welcome emails together).
 
@@ -94,6 +101,7 @@ Free plan limit: 300 emails per day (links and welcome emails together).
 | `TOKEN_SECRET` | A *different* long random string. **Never change it after links are sent**, or all unused links break. |
 | `BREVO_API_KEY` | Brevo API key |
 | `BREVO_LINK_TEMPLATE_ID` | Number of the Brevo link email template |
+| `BREVO_WELCOME_TEMPLATE_ID` | Number of the Brevo welcome email template |
 | `BASE_URL` | `https://register.ypfkenya.org` |
 | `CRON_SECRET` | Another random string (protects the daily Brevo retry) |
 
@@ -144,5 +152,9 @@ Registering through a test link creates a real Brevo contact for that email (you
 - **Guessing:** more than 20 wrong links from one IP in 10 minutes are blocked for that window. Wrong passwords are limited to 10.
 - **Brevo down:** the registration is saved first. If Brevo fails, the guest still sees success, and the admin page lists them with the error. A **Retry** button and a daily job (06:00 EAT) try again.
 - **Times:** stored in UTC and always shown in East Africa Time.
+- **One check-in wins:** check-in only succeeds while the ticket's status is `registered`, checked inside the database. A second staff member clicking at the same moment sees "Already checked in by … at …".
+- **Welcome email once:** the ticket's `welcome_sent_at` is claimed before sending, so an undo and repeat check-in never sends a second email. If Brevo fails, the check-in still succeeds; the failure is written to Vercel's Runtime Logs and the claim is released.
+- **Audit log:** every check-in and undo is written to `checkin_log`, which the database refuses to edit or delete.
+- **Switched-off accounts** stop working on their next click, even if they are still logged in.
 
 The Vercel free (Hobby) plan allows the automatic retry only once a day. On Vercel Pro you could make it hourly by changing `schedule` in `vercel.json` to `0 * * * *`.

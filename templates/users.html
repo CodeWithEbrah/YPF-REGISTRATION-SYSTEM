@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Staff accounts – YPF{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+<h1>Staff accounts</h1>
+<p class="muted"><b>Admin</b>: everything. <b>Staff</b>: the gate page only (search, check in, undo, counts).</p>
+
+<section class="card">
+  <div class="table-wrap">
+  <table>
+    <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Set new password</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td>{{ u.name }}</td>
+      <td>{{ u.email }}</td>
+      <td>{{ u.role }}</td>
+      <td>{% if u.active %}<span class="good">Active</span>{% else %}<span class="bad">Switched off</span>{% endif %}</td>
+      <td>
+        <form method="post" class="row">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="user_id" value="{{ u.id }}">
+          <input name="password" type="password" minlength="10" placeholder="10+ characters" autocomplete="new-password" required>
+          <button class="small" name="action" value="password">Save</button>
+        </form>
+      </td>
+      <td>
+        {% if u.id != session.user_id %}
+        <form method="post">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="user_id" value="{{ u.id }}">
+          <button class="small" name="action" value="toggle">{{ 'Switch off' if u.active else 'Switch on' }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Add an account</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Full name <input name="name" required></label>
+    <label>Email <input name="email" type="email" required></label>
+    <label>Role
+      <select name="role">
+        <option value="staff">Staff (gate only)</option>
+        <option value="admin">Admin (everything)</option>
+      </select>
+    </label>
+    <label>Password <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
+    <button class="big" name="action" value="create">Create account</button>
+  </form>
+</section>
+{% endblock %}

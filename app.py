@@ -13,6 +13,7 @@ from brevo import retry_failed_syncs
 from db import close_db, run
 from helpers import eat, load_env_file, message
 from routes.admin import bp as admin_bp
+from routes.gate import bp as gate_bp
 from routes.register import bp as register_bp
 
 load_env_file()  # local development only; on Vercel the variables come from the project settings
@@ -35,15 +36,14 @@ app.teardown_appcontext(close_db)
 app.register_blueprint(auth_bp)
 app.register_blueprint(register_bp)
 app.register_blueprint(admin_bp)
+app.register_blueprint(gate_bp)
 
 
 @app.route("/")
 def home():
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
-    if session["role"] == "admin":
-        return redirect(url_for("admin.home"))
-    return message("Welcome", "The gate check-in page will appear here once Phase 2 is installed.")
+    return redirect(url_for("admin.home" if session["role"] == "admin" else "gate.home"))
 
 
 @app.route("/cron/daily")

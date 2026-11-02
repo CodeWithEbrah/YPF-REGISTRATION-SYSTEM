@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Register at the gate – YPF{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('gate.home') }}">← Back to the gate</a></p>
+<div class="card">
+  <h1>Register at the gate</h1>
+  <p class="muted">{{ event.name }}.
+    {% if ticket %}This guest paid and got a link but did not register.{% else %}For a paid guest who has no ticket (for example, no email).{% endif %}
+  </p>
+
+  {% if errors.form %}<p class="flash error">{{ errors.form }}</p>{% endif %}
+
+  <form method="post" onsubmit="this.querySelector('button').disabled = true">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if ticket %}<input type="hidden" name="ticket" value="{{ ticket.id }}">{% endif %}
+
+    <label>Full name
+      <input name="name" value="{{ form.name }}" maxlength="100" required>
+    </label>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+
+    <label>Phone number
+      <input name="phone" type="tel" value="{{ form.phone }}" placeholder="0712 345 678" required>
+    </label>
+    <p class="hint">Kenyan numbers like 0712 345 678 are fine. Other countries: start with + and the country code.</p>
+    {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
+
+    {% if ticket %}
+    <label>Email <input value="{{ ticket.email or '' }}" disabled></label>
+    {% else %}
+    <label>Email (optional)
+      <input name="email" type="email" value="{{ form.email }}">
+    </label>
+    {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
+    {% endif %}
+
+    <label class="check">
+      <input type="checkbox" name="consent" value="yes" {% if form.consent %}checked{% endif %}>
+      <span>The guest agrees to YPF storing their details and contacting them about events.</span>
+    </label>
+    {% if errors.consent %}<p class="field-error">{{ errors.consent }}</p>{% endif %}
+
+    <button class="big">Register guest</button>
+  </form>
+</div>
+{% endblock %}

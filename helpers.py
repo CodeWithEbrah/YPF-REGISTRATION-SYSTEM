@@ -53,6 +53,11 @@ def registration_link(ticket_id):
     return f"{os.environ['BASE_URL'].rstrip('/')}/register/{make_token(ticket_id)}"
 
 
+def like_pattern(text):
+    """Turn search text into a safe SQL ILIKE pattern that matches it anywhere (partial matches)."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 def eat(when, fmt="%d %b %Y, %I:%M %p"):
     """Format a stored (UTC) time in East Africa Time. Empty string if there is no time."""
     return when.astimezone(EAT).strftime(fmt) if when else ""

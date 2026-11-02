@@ -68,3 +68,22 @@ table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { color: var(--muted); font-weight: 600; }
 td form { margin: 0; }
+
+select { display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+a.button { display: inline-block; padding: 14px 20px; font-weight: 600; color: #fff; background: var(--green); border-radius: 8px; text-decoration: none; }
+
+/* Gate page: big and quick to use under pressure */
+.gate-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 24px; }
+.big-count { font-size: 1.3rem; margin: .3em 0; }
+.big-count b { font-size: 2rem; }
+input.huge { font-size: 1.4rem; padding: 16px; margin: 8px 0 12px; }
+.guest { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+         background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.guest strong { font-size: 1.25rem; }
+.guest.registered { border-left-color: var(--green); }
+.guest.checked_in { border-left-color: #98a2b3; background: #f2f4f7; }
+.guest.link_sent { border-left-color: var(--amber); }
+.guest .actions { display: flex; gap: 8px; align-items: center; }
+button.big-action { padding: 16px 32px; font-size: 1.2rem; }
+button.undo { background: #fff; color: var(--text); border: 2px solid var(--line); }
+button.undo:hover { background: #eef0f2; }

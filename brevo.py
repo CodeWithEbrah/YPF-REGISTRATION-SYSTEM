@@ -15,7 +15,7 @@ class BrevoError(Exception):
     pass
 
 
-def _post(path, payload):
+def _post(path, payload, timeout=10):
     if not os.environ.get("BREVO_API_KEY"):
         raise BrevoError("BREVO_API_KEY is not set in the environment variables")
     request = urllib.request.Request(
@@ -29,7 +29,7 @@ def _post(path, payload):
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read()
             return json.loads(body) if body else {}
     except urllib.error.HTTPError as e:
@@ -48,7 +48,7 @@ def save_contact(name, email, phone, list_id=None):
     _post("/contacts", payload)
 
 
-def send_template(template_env_var, to_email, to_name, params):
+def send_template(template_env_var, to_email, to_name, params, timeout=10):
     """Send one transactional email using a template designed in Brevo.
 
     template_env_var names the environment variable holding the template's number.
@@ -61,7 +61,7 @@ def send_template(template_env_var, to_email, to_name, params):
         "templateId": int(template_id),
         "to": [{"email": to_email, "name": to_name}],
         "params": params,
-    })
+    }, timeout)
 
 
 def sync_attendee(attendee_id):

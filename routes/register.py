@@ -43,19 +43,7 @@ def register(token):
     form = {"name": ticket["name"], "phone": "", "consent": False}
     errors = {}
     if request.method == "POST":
-        form = {
-            "name": " ".join(request.form.get("name", "").split()),  # trim and collapse spaces
-            "phone": request.form.get("phone", "").strip(),
-            "consent": bool(request.form.get("consent")),
-        }
-        phone = clean_phone(form["phone"])
-        if not 2 <= len(form["name"]) <= 100:
-            errors["name"] = "Please enter your full name."
-        if not phone:
-            errors["phone"] = ("This phone number is not valid. Kenyan numbers like 0712 345 678 are fine; "
-                               "for other countries start with + and the country code.")
-        if not form["consent"]:
-            errors["consent"] = "Please tick the box to agree before registering."
+        form, phone, errors = check_guest_form()
         if not errors:
             problem, attendee_id = save_registration(ticket, form["name"], phone)
             if problem is None:
@@ -66,6 +54,25 @@ def register(token):
             errors["form"] = problem
 
     return render_template("register.html", ticket=ticket, form=form, errors=errors), (400 if errors else 200)
+
+
+def check_guest_form():
+    """Read and check name, phone and consent from the posted form. Returns (form, clean_phone, errors)."""
+    form = {
+        "name": " ".join(request.form.get("name", "").split()),  # trim and collapse spaces
+        "phone": request.form.get("phone", "").strip(),
+        "consent": bool(request.form.get("consent")),
+    }
+    phone = clean_phone(form["phone"])
+    errors = {}
+    if not 2 <= len(form["name"]) <= 100:
+        errors["name"] = "Please enter the full name."
+    if not phone:
+        errors["phone"] = ("This phone number is not valid. Kenyan numbers like 0712 345 678 are fine; "
+                           "for other countries start with + and the country code.")
+    if not form["consent"]:
+        errors["consent"] = "Please tick the box to agree before registering."
+    return form, phone, errors
 
 
 def save_registration(ticket, name, phone):

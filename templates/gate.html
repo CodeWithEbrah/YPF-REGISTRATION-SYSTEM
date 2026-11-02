@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Gate – {{ event.name }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{% if event.is_test %}<p class="test-banner">TEST EVENT</p>{% endif %}
+<div class="gate-head">
+  <h1>{{ event.name }}</h1>
+  <p class="big-count" aria-live="polite">
+    <b id="checked-in">{{ counts.checked_in }}</b> of <b id="registered">{{ counts.registered }}</b> checked in
+    <span class="muted">· <span id="not-registered">{{ counts.not_registered }}</span> paid but not registered</span>
+  </p>
+</div>
+
+<input id="gate-search" type="search" class="huge" placeholder="Type the guest's name…" autocomplete="off" autofocus
+       aria-label="Search guest by name">
+<p id="gate-message" class="flash" hidden aria-live="assertive"></p>
+<div id="gate-results"></div>
+
+{% if session.role == 'admin' %}
+<p><a href="{{ url_for('gate.register_on_spot') }}">+ Register a guest on the spot (no ticket or no email)</a></p>
+{% endif %}
+
+<script>
+  const GATE = {
+    csrf: "{{ csrf_token() }}",
+    isAdmin: {{ 'true' if session.role == 'admin' else 'false' }},
+  };
+</script>
+<script src="/gate.js"></script>
+{% endblock %}

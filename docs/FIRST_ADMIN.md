@@ -22,7 +22,10 @@ Accounts are created from your own computer with a small script. Nobody can sign
    10 characters. The password stays hidden while you type it.
 6. You should see `Done. ... can now log in as admin.` Go to https://register.ypfkenya.org/login and log in.
 
-## Other uses of the same script
+## After the first admin
 
-- **Gate staff account:** run it again and type `staff` as the role. Staff can only use the check-in page (Phase 2).
-- **Forgotten password:** run it again with the same email. The password, name and role are replaced.
+Create every other account (gate staff and more admins) on the website: **Staff accounts** in the top menu.
+There you can also switch accounts off and set new passwords.
+
+The script is still useful if every admin is locked out: run it again with the same email to set a new
+password (name and role are replaced too).

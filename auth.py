@@ -22,6 +22,12 @@ def login_required(role=None):
         def wrapper(*args, **kwargs):
             if "user_id" not in session:
                 return redirect(url_for("auth.login", next=request.path))
+            # Re-check the account each time, so a deactivated account stops working straight away.
+            user = one("select role, active from users where id = %s", (session["user_id"],))
+            if not user or not user["active"]:
+                session.clear()
+                return redirect(url_for("auth.login"))
+            session["role"] = user["role"]
             if role and session.get("role") != role:
                 abort(403)
             return view(*args, **kwargs)
@@ -60,7 +66,7 @@ def login():
             target = request.args.get("next", "")
             # Only follow local paths, never another website.
             if not target.startswith("/") or target.startswith("//"):
-                target = url_for("admin.home") if user["role"] == "admin" else "/"
+                target = url_for("admin.home") if user["role"] == "admin" else url_for("gate.home")
             return redirect(target)
         add_failure(key)
         flash("Wrong email or password.", "error")

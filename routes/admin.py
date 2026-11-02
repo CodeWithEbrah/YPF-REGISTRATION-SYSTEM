@@ -2,12 +2,13 @@
 import uuid
 from datetime import date
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.security import generate_password_hash
 
 from auth import login_required
 from brevo import BrevoError, retry_failed_syncs, send_template
 from db import all_rows, get_db, one, run
-from helpers import clean_email, eat, hash_token, make_token, parse_contacts_csv, registration_link
+from helpers import clean_email, eat, hash_token, like_pattern, make_token, parse_contacts_csv, registration_link
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -53,7 +54,7 @@ def search_contacts():
     q = request.args.get("q", "").strip()
     if len(q) < 2:
         return jsonify([])
-    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    like = like_pattern(q)
     rows = all_rows(
         """select c.id, c.name, c.phone, c.email, t.status, t.link_sent_at
              from contacts c
@@ -190,6 +191,42 @@ def import_contacts():
         return redirect(url_for("admin.import_contacts"))
     total = one("select count(*) as n, max(updated_at) as last from contacts")
     return render_template("import.html", total=total)
+
+
+@bp.route("/users", methods=["GET", "POST"])
+@login_required("admin")
+def users():
+    """Create staff/admin accounts, switch them on or off, and set new passwords."""
+    if request.method == "POST":
+        action = request.form.get("action")
+        user_id = request.form.get("user_id", "")
+        password = request.form.get("password", "")
+        if action in ("create", "password") and len(password) < 10:
+            flash("The password must be at least 10 characters.", "error")
+        elif action == "create":
+            name = " ".join(request.form.get("name", "").split())
+            email = clean_email(request.form.get("email"))
+            role = request.form.get("role")
+            if not name or not email or role not in ("admin", "staff"):
+                flash("Please give a name, a valid email and a role.", "error")
+            elif one("""insert into users (name, email, password_hash, role) values (%s, %s, %s, %s)
+                        on conflict (email) do nothing returning id""",
+                     (name, email, generate_password_hash(password), role)):
+                flash(f"Account created for {name}. Give them the email and password in person.", "success")
+            else:
+                flash("An account with this email already exists. Use 'Set password' on it instead.", "error")
+        elif action == "toggle":
+            if user_id == str(session["user_id"]):
+                flash("You cannot switch off your own account.", "error")
+            else:
+                run("update users set active = not active where id = %s", (user_id,))
+                flash("Account updated.", "success")
+        elif action == "password":
+            run("update users set password_hash = %s where id = %s", (generate_password_hash(password), user_id))
+            flash("New password saved.", "success")
+        return redirect(url_for("admin.users"))
+    rows = all_rows("select id, name, email, role, active, created_at from users order by role, name")
+    return render_template("users.html", users=rows)
 
 
 @bp.route("/events", methods=["GET", "POST"])
