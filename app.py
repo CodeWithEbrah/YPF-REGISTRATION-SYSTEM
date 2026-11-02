@@ -13,7 +13,7 @@ from markupsafe import Markup
 from auth import bp as auth_bp, check_csrf, csrf_token
 from brevo import retry_failed_syncs
 from db import close_db, run
-from helpers import EAT, eat, load_env_file, message
+from helpers import EAT, eat, load_env_file, mask_phone, message
 from routes.admin import bp as admin_bp
 from routes.gate import bp as gate_bp
 from routes.register import bp as register_bp
@@ -33,6 +33,7 @@ app.config.update(
 # Browsers keep CSS/JS for a year (vercel.json); the version in the address changes with every deploy.
 ASSET_VERSION = os.environ.get("VERCEL_GIT_COMMIT_SHA", "dev")[:8]
 app.jinja_env.filters["eat"] = eat
+app.jinja_env.filters["mask_phone"] = mask_phone
 app.jinja_env.globals["csrf_token"] = csrf_token
 app.jinja_env.globals["now"] = lambda: datetime.now(EAT)
 app.jinja_env.globals["asset"] = lambda path: f"{path}?v={ASSET_VERSION}"

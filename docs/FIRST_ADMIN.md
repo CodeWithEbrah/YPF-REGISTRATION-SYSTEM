@@ -24,8 +24,9 @@ Accounts are created from your own computer with a small script. Nobody can sign
 
 ## After the first admin
 
-Create every other account (gate staff and more admins) on the website: **Staff accounts** in the top menu.
-There you can also switch accounts off and set new passwords.
+Create every other account (staff and more admins) on the website: **Staff accounts** in the side menu.
+The system shows a **one-time code** (like `K7P2-M9QX`). Give it to the person in person. They log in with
+their email and that code, and must then choose their own password. **Reset password** works the same way.
 
 The script is still useful if every admin is locked out: run it again with the same email to set a new
 password (name and role are replaced too).

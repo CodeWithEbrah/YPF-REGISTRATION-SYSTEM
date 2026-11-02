@@ -172,6 +172,7 @@
     <div class="quick">
       <a href="{{ url_for('admin.send_page') }}">{{ icon('send') }}<span>Send registration links</span>{{ icon('chevron-right', 'chev') }}</a>
       <a href="{{ url_for('admin.guests') }}">{{ icon('users') }}<span>Guest list</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.members') }}">{{ icon('contact') }}<span>Members</span>{{ icon('chevron-right', 'chev') }}</a>
       <a href="{{ url_for('gate.home') }}">{{ icon('user-check') }}<span>Open gate check-in</span>{{ icon('chevron-right', 'chev') }}</a>
     </div>
   </section>
@@ -211,7 +212,7 @@
     <div class="quick">
       <a href="{{ url_for('admin.send_page') }}">{{ icon('send') }}<span>Send registration links</span>{{ icon('chevron-right', 'chev') }}</a>
       <a href="{{ url_for('gate.home') }}">{{ icon('user-check') }}<span>Open gate check-in</span>{{ icon('chevron-right', 'chev') }}</a>
-      <a href="{{ url_for('admin.import_contacts') }}">{{ icon('upload') }}<span>Import Brevo contacts</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.members') }}">{{ icon('contact') }}<span>Members</span>{{ icon('chevron-right', 'chev') }}</a>
       <a href="{{ url_for('admin.print_list') }}" target="_blank">{{ icon('printer') }}<span>Printable guest list</span>{{ icon('chevron-right', 'chev') }}</a>
       <a href="{{ url_for('admin.export_csv') }}">{{ icon('download') }}<span>Download CSV</span>{{ icon('chevron-right', 'chev') }}</a>
     </div>

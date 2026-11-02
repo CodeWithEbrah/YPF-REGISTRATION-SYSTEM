@@ -28,13 +28,15 @@
       {{ nav_link('gate.home', 'Gate check-in', 'user-check', 'gate') }}
       {% if session.role == 'admin' %}
       <p class="nav-label">Manage</p>
-      {{ nav_link('admin.import_contacts', 'Contacts', 'contact', 'contacts') }}
+      {{ nav_link('admin.members', 'Members', 'contact', 'members') }}
       {{ nav_link('admin.events', 'Events', 'calendar', 'events') }}
       {{ nav_link('admin.users', 'Staff accounts', 'shield', 'users') }}
       <p class="nav-label">Reports</p>
       {{ nav_link('admin.audit', 'Check-in log', 'history', 'audit') }}
       <a href="{{ url_for('admin.print_list') }}" class="nav-link" target="_blank">{{ icon('printer') }}<span>Printable list</span></a>
       <a href="{{ url_for('admin.export_csv') }}" class="nav-link">{{ icon('download') }}<span>Export CSV</span></a>
+      {% else %}
+      {{ nav_link('admin.members', 'Members', 'contact', 'members') }}
       {% endif %}
     </nav>
     <div class="sidebar-card">
@@ -54,10 +56,10 @@
       <div class="topbar-right">
         <span class="date-pill">{{ icon('calendar') }}{{ now().strftime('%a %d %b %Y') }}</span>
         {% set parts = session.name.split() %}
-        <span class="user-chip">
+        <a class="user-chip" href="{{ url_for('auth.change_password') }}" title="Change password">
           <span class="avatar">{{ (parts[0][0] ~ (parts[-1][0] if parts|length > 1 else ''))|upper }}</span>
           <span class="user-text"><b>{{ session.name }}</b><small>{{ session.role|capitalize }}</small></span>
-        </span>
+        </a>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <button class="icon-btn" title="Log out" aria-label="Log out">{{ icon('log-out') }}</button>
@@ -67,7 +69,7 @@
 
     <main class="content">
       {% for category, text in get_flashed_messages(with_categories=true) %}
-      <div class="flash {{ category }}">{{ icon('check-circle' if category == 'success' else 'alert') }}<span>{{ text }}</span></div>
+      <div class="flash {{ category }}">{{ icon('lock' if category == 'code' else 'check-circle' if category == 'success' else 'alert') }}<span>{{ text }}</span></div>
       {% endfor %}
       {% block body %}{% endblock %}
     </main>

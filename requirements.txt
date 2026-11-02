@@ -3,3 +3,4 @@ psycopg[binary]==3.3.6
 psycopg-pool==3.3.3
 phonenumbers==9.0.42
 tzdata==2026.6
+openpyxl==3.1.5

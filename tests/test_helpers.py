@@ -5,7 +5,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("TOKEN_SECRET", "test-secret")
 
-from helpers import clean_email, clean_phone, hash_token, make_token, parse_contacts_csv  # noqa: E402
+from helpers import (clean_email, clean_phone, hash_token, make_token, mask_phone, one_time_code,  # noqa: E402
+                     parse_members_file)
 
 
 def test_phone_kenyan_formats_become_plus_254():
@@ -35,17 +36,52 @@ def test_token_is_long_repeatable_and_unique_per_ticket():
 
 
 def test_brevo_csv_semicolons_duplicates_and_bad_rows():
-    text = "FIRSTNAME;EMAIL;SMS\nJane Doe;JANE@x.com;254712345678\nNo Email;;0712345678\nJane D;jane@x.com;bad\n"
-    contacts, skipped = parse_contacts_csv(text)
-    assert contacts == {"jane@x.com": ("Jane D", None)}  # last row wins, bad phone left empty
+    text = b"FIRSTNAME;EMAIL;SMS\nJane Doe;JANE@x.com;254712345678\nNo Email;;0712345678\nJane D;jane@x.com;bad\n"
+    members, skipped = parse_members_file(text, "export.csv")
+    assert members == {"jane@x.com": {"name": "Jane D", "phone": None, "profession": None}}  # last row wins
     assert skipped == 1
 
 
-def test_brevo_csv_commas_and_missing_columns():
-    contacts, _ = parse_contacts_csv("email,firstname\nann@y.org,Ann K\n")
-    assert contacts == {"ann@y.org": ("Ann K", None)}
+def test_csv_commas_and_missing_email_column():
+    members, _ = parse_members_file(b"email,firstname\nann@y.org,Ann K\n", "a.csv")
+    assert members == {"ann@y.org": {"name": "Ann K", "phone": None, "profession": None}}
     try:
-        parse_contacts_csv("NAME,PHONE\nx,y\n")
+        parse_members_file(b"NAME,PHONE\nx,y\n", "a.csv")
         assert False, "should need an EMAIL column"
-    except ValueError:
-        pass
+    except ValueError as e:
+        assert "NAME, PHONE" in str(e)  # tells the user which columns it did find
+
+
+def test_excel_with_profession_and_number_cells():
+    from io import BytesIO
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["Firstname", "Email", "SMS", "Profession"])
+    sheet.append(["Amina Odhiambo", "Amina@Example.com", 254712345678, "Civil Engineer"])  # phone stored as a number
+    sheet.append([None, None, None, None])                                               # empty row
+    sheet.append(["No Phone", "np@example.com", None, ""])
+    data = BytesIO()
+    book.save(data)
+    members, skipped = parse_members_file(data.getvalue(), "Members.XLSX")
+    assert members == {
+        "amina@example.com": {"name": "Amina Odhiambo", "phone": "+254712345678", "profession": "Civil Engineer"},
+        "np@example.com": {"name": "No Phone", "phone": None, "profession": None},
+    }
+    assert skipped == 0
+
+
+def test_bad_excel_file_gives_a_clear_message():
+    try:
+        parse_members_file(b"not really excel", "x.xlsx")
+        assert False
+    except ValueError as e:
+        assert "could not be opened" in str(e)
+
+
+def test_one_time_code_and_phone_mask():
+    code = one_time_code()
+    assert len(code) == 9 and code[4] == "-" and not set(code) & set("O0I1L")
+    assert one_time_code() != code
+    assert mask_phone("+254712345678") == "•••• 678" and mask_phone(None) == ""

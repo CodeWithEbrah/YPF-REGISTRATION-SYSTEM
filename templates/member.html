@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set active = 'members' %}
+{% block title %}{{ m.name or m.email }} – Members{% endblock %}
+{% block heading %}{{ m.name or m.email }}{% endblock %}
+{% block sub %}Member{% if m.profession %} · {{ m.profession }}{% endif %}{% endblock %}
+{% block body %}
+<a class="back-link" href="{{ url_for('admin.members') }}">{{ icon('arrow-left') }}Back to members</a>
+
+<div class="grid-2 wide-left">
+  <section class="card">
+    <div class="profile-head">
+      <span class="avatar xl">{{ (m.name or m.email)[:1]|upper }}</span>
+      <div>
+        <h2>{{ m.name or '(no name)' }}</h2>
+        <p class="muted">{{ m.profession or 'Profession not recorded' }}</p>
+      </div>
+    </div>
+    <dl class="details">
+      <div><dt>{{ icon('mail') }}Email</dt><dd>{{ m.email }}</dd></div>
+      <div><dt>{{ icon('contact') }}Phone</dt><dd>{{ (m.phone or 'Not recorded') if is_admin else (m.phone|mask_phone or 'Not recorded') }}</dd></div>
+      <div><dt>{{ icon('shield') }}Profession</dt><dd>{{ m.profession or 'Not recorded' }}</dd></div>
+      <div><dt>{{ icon('clock') }}Last updated</dt><dd>{{ m.updated_at|eat }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Events</h2></div>
+    {% set registered = history|selectattr('registered_at')|list|length %}
+    <div class="mini-stats single">
+      <div><span>Invited</span><b>{{ history|length }}</b></div>
+      <div><span>Registered</span><b>{{ registered }}</b></div>
+      <div><span>Attended</span><b>{{ history|selectattr('status', 'equalto', 'checked_in')|list|length }}</b></div>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Event history</h2></div>
+  {% for h in history %}
+  <div class="list-row">
+    <span class="soft-icon">{{ icon('calendar') }}</span>
+    <div class="grow">
+      <b>{{ h.event_name }}</b>{% if h.is_test %} <span class="pill pill-test">Test</span>{% endif %}
+      <small>{{ h.date.strftime('%d %B %Y') }}
+        {% if h.link_sent_at %} · link sent {{ h.link_sent_at|eat }}{% endif %}
+        {% if h.registered_at %} · registered {{ h.registered_at|eat }}{% endif %}
+        {% if h.checked_in_at %} · checked in {{ h.checked_in_at|eat }}{% endif %}</small>
+    </div>
+    <span class="pill pill-{{ h.status }}">{{ statuses[h.status] }}</span>
+  </div>
+  {% else %}
+  <p class="muted">No registration links have been sent to this member yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -5,7 +5,7 @@ from functools import wraps
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import add_failure, is_blocked, one
+from db import add_failure, is_blocked, one, run
 
 bp = Blueprint("auth", __name__)
 DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -31,11 +31,14 @@ def login_required(role=None):
             if "user_id" not in session:
                 return redirect(url_for("auth.login", next=request.path))
             # Re-check the account each time, so a deactivated account stops working straight away.
-            user = one("select role, active from users where id = %s", (session["user_id"],))
+            user = one("select role, active, must_change_password from users where id = %s", (session["user_id"],))
             if not user or not user["active"]:
                 session.clear()
                 return redirect(url_for("auth.login"))
             session["role"] = user["role"]
+            # Someone still using a one-time code must choose their own password before anything else.
+            if user["must_change_password"] and request.endpoint != "auth.change_password":
+                return redirect(url_for("auth.change_password"))
             if role and session.get("role") != role:
                 abort(403)
             return view(*args, **kwargs)
@@ -68,7 +71,11 @@ def login():
         email = request.form.get("email", "").strip().lower()
         user = one("select * from users where email = %s and active", (email,))
         # Check a password even for unknown emails, so response time doesn't reveal which emails have accounts.
-        password_ok = check_password_hash(user["password_hash"] if user else DUMMY_HASH, request.form.get("password", ""))
+        typed = request.form.get("password", "")
+        password_ok = check_password_hash(user["password_hash"] if user else DUMMY_HASH, typed)
+        if user and not password_ok and user["must_change_password"]:
+            # One-time codes are capital letters; accept them typed in small letters or with spaces too.
+            password_ok = check_password_hash(user["password_hash"], typed.strip().upper())
         if user and password_ok:
             session.clear()
             session.permanent = True
@@ -77,6 +84,36 @@ def login():
         add_failure(key)
         flash("Wrong email or password.", "error")
     return render_template("login.html")
+
+
+@bp.route("/account/password", methods=["GET", "POST"])
+@login_required()
+def change_password():
+    """Choose a new password. Required after logging in with a one-time code; also open to anyone any time."""
+    user = one("select password_hash, must_change_password from users where id = %s", (session["user_id"],))
+    if request.method == "POST":
+        key = "password:" + client_ip()
+        current = request.form.get("current", "")
+        new = request.form.get("new", "")
+        current_ok = check_password_hash(user["password_hash"], current) or (
+            user["must_change_password"] and check_password_hash(user["password_hash"], current.strip().upper()))
+        if is_blocked(key, limit=10):
+            flash("Too many wrong attempts. Please wait 10 minutes and try again.", "error")
+        elif not current_ok:
+            add_failure(key)
+            flash("The current password or one-time code is not correct.", "error")
+        elif len(new) < 10:
+            flash("The new password must be at least 10 characters.", "error")
+        elif new != request.form.get("confirm", ""):
+            flash("The two new passwords are different. Please type them again.", "error")
+        elif check_password_hash(user["password_hash"], new):
+            flash("Please choose a password different from the current one.", "error")
+        else:
+            run("update users set password_hash = %s, must_change_password = false where id = %s",
+                (generate_password_hash(new), session["user_id"]))
+            flash("Your new password is saved.", "success")
+            return redirect(url_for("admin.home"))
+    return render_template("change_password.html", first_time=user["must_change_password"])
 
 
 @bp.route("/logout", methods=["POST"])

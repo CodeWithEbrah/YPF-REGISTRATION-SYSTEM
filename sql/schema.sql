@@ -11,6 +11,7 @@ create table users (
     password_hash text not null,
     role          text not null check (role in ('admin', 'staff')),
     active        boolean not null default true,
+    must_change_password boolean not null default false,  -- true while the account still uses a one-time code
     created_at    timestamptz not null default now()
 );
 
@@ -27,14 +28,17 @@ create table events (
 -- Only one event can be the active (open) event at a time.
 create unique index events_one_active on events (active) where active;
 
--- Copy of the Brevo contact list, used for searching when sending links.
+-- YPF members (shown as "Members" in the app): imported from Brevo CSV or Excel,
+-- searched when sending links.
 create table contacts (
     id         bigint generated always as identity primary key,
     name       text not null default '',
     phone      text check (phone ~ '^\+[1-9][0-9]{6,14}$'),
     email      text not null unique check (email = lower(trim(email))),
+    profession text,
     updated_at timestamptz not null default now()
 );
+create index contacts_name_lower on contacts (lower(name));
 
 -- People who actually registered. One row per real person across all events.
 -- Phone and email each identify exactly one person.

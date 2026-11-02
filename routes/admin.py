@@ -11,7 +11,8 @@ from werkzeug.security import generate_password_hash
 from auth import login_required, safe_next
 from brevo import BrevoError, retry_failed_syncs, send_template
 from db import all_rows, get_db, one, run
-from helpers import EAT, clean_email, eat, hash_token, like_pattern, make_token, parse_contacts_csv, registration_link
+from helpers import (EAT, clean_email, eat, hash_token, like_pattern, make_token, mask_phone, one_time_code,
+                     parse_members_file, registration_link)
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -155,9 +156,10 @@ def search_contacts():
             order by c.name limit 20""",
         (like, like),
     )
+    show_phone = (lambda p: p or "") if session["role"] == "admin" else mask_phone  # staff see the last 3 digits only
     return jsonify([
         {
-            "id": r["id"], "name": r["name"], "phone": r["phone"] or "", "email": r["email"],
+            "id": r["id"], "name": r["name"], "phone": show_phone(r["phone"]), "email": r["email"],
             "ticket": (STATUSES[r["status"]] + (f" (link sent {eat(r['link_sent_at'], '%d %b')})" if r["link_sent_at"] else ""))
                       if r["status"] else "",
         }
@@ -252,37 +254,87 @@ def retry_syncs():
     return redirect(url_for("admin.home"))
 
 
-@bp.route("/contacts/import", methods=["GET", "POST"])
+# "Members" in the app are stored in the contacts table.
+MEMBERS_PER_PAGE = 50
+
+
+@bp.route("/members")
+@login_required()
+def members():
+    """Searchable list of members. Staff can look but not import, and see only the end of phone numbers."""
+    q = request.args.get("q", "").strip()
+    page = max(request.args.get("page", 1, type=int), 1)
+    like = like_pattern(q)
+    where = "(%s = '' or c.name ilike %s or c.email ilike %s or c.profession ilike %s or c.phone ilike %s)"
+    params = (q, like, like, like, like)
+    rows = all_rows(
+        f"""select c.*,
+                   (select count(*) from tickets t where t.email = c.email and t.registered_at is not null) as events
+              from contacts c where {where}
+             order by lower(c.name), c.email
+             limit %s offset %s""",
+        params + (MEMBERS_PER_PAGE, (page - 1) * MEMBERS_PER_PAGE),
+    )
+    stats = one(
+        f"""select count(*) as found,
+                   (select count(*) from contacts) as total,
+                   (select count(*) from contacts where profession is not null) as with_profession,
+                   (select max(updated_at) from contacts) as last
+              from contacts c where {where}""",
+        params,
+    )
+    return render_template("members.html", members=rows, stats=stats, q=q, page=page,
+                           pages=max((stats["found"] + MEMBERS_PER_PAGE - 1) // MEMBERS_PER_PAGE, 1),
+                           is_admin=session["role"] == "admin")
+
+
+@bp.route("/members/<int:member_id>")
+@login_required()
+def member(member_id):
+    m = one("select * from contacts where id = %s", (member_id,)) or abort(404)
+    # Every ticket for this person: sent to their email, or registered with their email.
+    history = all_rows(
+        """select e.name as event_name, e.date, e.is_test, t.status, t.link_sent_at, t.registered_at, t.checked_in_at,
+                  a.phone as registered_phone
+             from tickets t join events e on e.id = t.event_id left join attendees a on a.id = t.attendee_id
+            where t.email = %s or a.email = %s
+            order by e.date desc""",
+        (m["email"], m["email"]),
+    )
+    return render_template("member.html", m=m, history=history, statuses=STATUSES, is_admin=session["role"] == "admin")
+
+
+@bp.route("/members/import", methods=["POST"])
 @login_required("admin")
-def import_contacts():
-    if request.method == "POST":
-        upload = request.files.get("file")
-        if not upload or not upload.filename:
-            flash("Please choose the CSV file first.", "error")
-            return redirect(url_for("admin.import_contacts"))
-        try:
-            contacts, skipped = parse_contacts_csv(upload.read().decode("utf-8-sig", errors="replace"))
-        except (ValueError, UnicodeError) as e:
-            flash(str(e), "error")
-            return redirect(url_for("admin.import_contacts"))
-        emails = list(contacts)
-        # One statement for the whole file: new emails are added, existing ones updated, never duplicated.
-        rows = all_rows(
-            """insert into contacts (email, name, phone)
-               select * from unnest(%s::text[], %s::text[], %s::text[])
-               on conflict (email) do update
-                  set name = coalesce(nullif(excluded.name, ''), contacts.name),
-                      phone = coalesce(excluded.phone, contacts.phone),
-                      updated_at = now()
-               returning (xmax = 0) as added""",
-            (emails, [contacts[e][0] for e in emails], [contacts[e][1] for e in emails]),
-        ) if emails else []
-        added = sum(r["added"] for r in rows)
-        flash(f"Import finished: {added} new contacts, {len(rows) - added} updated, "
-              f"{skipped} rows skipped (no valid email).", "success")
-        return redirect(url_for("admin.import_contacts"))
-    total = one("select count(*) as n, max(updated_at) as last from contacts")
-    return render_template("import.html", total=total)
+def import_members():
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        flash("Please choose the file first.", "error")
+        return redirect(url_for("admin.members"))
+    try:
+        found, skipped = parse_members_file(upload.read(), upload.filename)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("admin.members"))
+    emails = list(found)
+    # One statement for the whole file, matched on email: new members are added; for existing members the
+    # profession is updated and name/phone are only filled in where they were empty. Nobody is duplicated.
+    rows = all_rows(
+        """insert into contacts (email, name, phone, profession)
+           select * from unnest(%s::text[], %s::text[], %s::text[], %s::text[])
+           on conflict (email) do update
+              set name = case when contacts.name = '' then excluded.name else contacts.name end,
+                  phone = coalesce(contacts.phone, excluded.phone),
+                  profession = coalesce(excluded.profession, contacts.profession),
+                  updated_at = now()
+           returning (xmax = 0) as added""",
+        (emails, [found[e]["name"] for e in emails], [found[e]["phone"] for e in emails],
+         [found[e]["profession"] for e in emails]),
+    ) if emails else []
+    added = sum(r["added"] for r in rows)
+    flash(f"Import finished: {added} new members, {len(rows) - added} existing members updated, "
+          f"{skipped} rows skipped (no valid email).", "success")
+    return redirect(url_for("admin.members"))
 
 
 def guest_list(event_id):
@@ -317,8 +369,8 @@ def export_csv():
             eat(g["checked_in_at"]), g["checked_in_by"], eat(g["welcome_sent_at"]),
         )])
     filename = f"guests-{event['date']:%Y-%m-%d}-exported-{datetime.now(EAT):%Y%m%d-%H%M}.csv"
-    # The leading ﻿ lets Excel read names with accents correctly.
-    return Response("﻿" + out.getvalue(), mimetype="text/csv",
+    # The leading \ufeff (byte order mark) lets Excel read names with accents correctly.
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
@@ -348,36 +400,43 @@ def audit():
 @bp.route("/users", methods=["GET", "POST"])
 @login_required("admin")
 def users():
-    """Create staff/admin accounts, switch them on or off, and set new passwords."""
+    """Create staff/admin accounts, switch them on or off, and reset passwords.
+
+    New and reset accounts get a one-time code; the person must choose their own password when they log in with it.
+    """
     if request.method == "POST":
         action = request.form.get("action")
         user_id = request.form.get("user_id", "")
-        password = request.form.get("password", "")
-        if action in ("create", "password") and len(password) < 10:
-            flash("The password must be at least 10 characters.", "error")
-        elif action == "create":
+        code = one_time_code()
+        if action == "create":
             name = " ".join(request.form.get("name", "").split())
             email = clean_email(request.form.get("email"))
             role = request.form.get("role")
             if not name or not email or role not in ("admin", "staff"):
                 flash("Please give a name, a valid email and a role.", "error")
-            elif one("""insert into users (name, email, password_hash, role) values (%s, %s, %s, %s)
-                        on conflict (email) do nothing returning id""",
-                     (name, email, generate_password_hash(password), role)):
-                flash(f"Account created for {name}. Give them the email and password in person.", "success")
+            elif one("""insert into users (name, email, password_hash, role, must_change_password)
+                        values (%s, %s, %s, %s, true) on conflict (email) do nothing returning id""",
+                     (name, email, generate_password_hash(code), role)):
+                flash(f"Account created for {name}. Their one-time code is {code}. Give it to them in person: "
+                      "they log in with their email and this code, then choose their own password.", "code")
             else:
-                flash("An account with this email already exists. Use 'Set password' on it instead.", "error")
+                flash("An account with this email already exists. Use 'Reset password' on it instead.", "error")
         elif action == "toggle":
             if user_id == str(session["user_id"]):
                 flash("You cannot switch off your own account.", "error")
             else:
                 run("update users set active = not active where id = %s", (user_id,))
                 flash("Account updated.", "success")
-        elif action == "password":
-            run("update users set password_hash = %s where id = %s", (generate_password_hash(password), user_id))
-            flash("New password saved.", "success")
+        elif action == "reset":
+            user = one("""update users set password_hash = %s, must_change_password = true where id = %s
+                          returning name""", (generate_password_hash(code), user_id))
+            if user:
+                flash(f"Password reset for {user['name']}. Their one-time code is {code}. They log in with it "
+                      "and then choose a new password. Their old password no longer works.", "code")
         return redirect(url_for("admin.users"))
-    rows = all_rows("select id, name, email, role, active, created_at from users order by role, name")
+    rows = all_rows(
+        "select id, name, email, role, active, must_change_password, created_at from users order by role, name"
+    )
     return render_template("users.html", users=rows)
 
 

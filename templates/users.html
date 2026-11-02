@@ -2,35 +2,37 @@
 {% set active = 'users' %}
 {% block title %}Staff accounts – YPF Events{% endblock %}
 {% block heading %}Staff accounts{% endblock %}
-{% block sub %}Admins can do everything. Staff can only use gate check-in.{% endblock %}
+{% block sub %}Admins can do everything. Staff can send links, see guests and members, and check guests in.{% endblock %}
 {% block body %}
 <section class="card">
   <div class="card-head"><h2>Accounts</h2></div>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Set new password</th><th class="right"></th></tr></thead>
+    <thead><tr><th>Name</th><th>Role</th><th>Status</th><th class="right"></th></tr></thead>
     <tbody>
     {% for u in users %}
     <tr>
       <td><div class="person"><span class="avatar soft">{{ u.name[:1]|upper }}</span><div><b>{{ u.name }}</b><small>{{ u.email }}</small></div></div></td>
       <td><span class="pill pill-{{ u.role }}">{{ u.role|capitalize }}</span></td>
-      <td>{% if u.active %}<span class="pill pill-checked_in">Active</span>{% else %}<span class="pill pill-error">Switched off</span>{% endif %}</td>
       <td>
-        <form method="post" class="inline-form">
+        {% if not u.active %}<span class="pill pill-error">Switched off</span>
+        {% elif u.must_change_password %}<span class="pill pill-link_sent">Waiting for first login</span>
+        {% else %}<span class="pill pill-checked_in">Active</span>{% endif %}
+      </td>
+      <td class="right nowrap">
+        {% if u.id != session.user_id %}
+        <form method="post">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <input type="hidden" name="user_id" value="{{ u.id }}">
-          <input name="password" type="password" minlength="10" placeholder="10+ characters" autocomplete="new-password" required class="input-sm wide" aria-label="New password">
-          <button class="btn btn-sm" name="action" value="password">Save</button>
+          <button class="btn btn-sm" name="action" value="reset"
+                  data-confirm="Reset the password for {{ u.name }}? Their current password stops working and you get a new one-time code.">{{ icon('refresh') }}Reset password</button>
         </form>
-      </td>
-      <td class="right">
-        {% if u.id != session.user_id %}
         <form method="post">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <input type="hidden" name="user_id" value="{{ u.id }}">
           <button class="btn btn-sm {{ 'btn-danger' if u.active }}" name="action" value="toggle">{{ 'Switch off' if u.active else 'Switch on' }}</button>
         </form>
-        {% else %}<span class="muted">You</span>{% endif %}
+        {% else %}<a class="btn btn-sm" href="{{ url_for('auth.change_password') }}">{{ icon('lock') }}Change my password</a>{% endif %}
       </td>
     </tr>
     {% endfor %}
@@ -41,21 +43,19 @@
 
 <section class="card narrow-card">
   <div class="card-head"><h2>Add an account</h2></div>
-  <form method="post">
+  <p class="muted">The system creates a one-time code. Give it to the person in person: they log in with their email and the code, then choose their own password.</p>
+  <form method="post" data-once>
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <div class="form-row">
       <label>Full name <input name="name" required></label>
       <label>Email <input name="email" type="email" required></label>
     </div>
-    <div class="form-row">
-      <label>Role
-        <select name="role">
-          <option value="staff">Staff (gate only)</option>
-          <option value="admin">Admin (everything)</option>
-        </select>
-      </label>
-      <label>Password <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-    </div>
+    <label>Role
+      <select name="role">
+        <option value="staff">Staff</option>
+        <option value="admin">Admin (everything)</option>
+      </select>
+    </label>
     <button class="btn btn-primary btn-block" name="action" value="create">{{ icon('user-plus') }}Create account</button>
   </form>
 </section>

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% set active = 'members' %}
+{% block title %}Members – YPF Events{% endblock %}
+{% block heading %}Members{% endblock %}
+{% block sub %}{{ stats.total }} members{% if stats.last %} · last updated {{ stats.last|eat }}{% endif %}{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="card-head">
+    <form method="get" class="member-search">
+      <label class="search-field">{{ icon('search') }}
+        <input name="q" type="search" value="{{ q }}" placeholder="Search name, email, phone or profession" aria-label="Search members">
+      </label>
+      <button class="btn">Search</button>
+      {% if q %}<a class="btn btn-ghost" href="{{ url_for('admin.members') }}">Clear</a>{% endif %}
+    </form>
+    <span class="muted small-note">{% if q %}{{ stats.found }} found · {% endif %}{{ stats.with_profession }} with a profession</span>
+  </div>
+
+  <div class="table-wrap">
+  <table class="clickable">
+    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Profession</th><th class="right">Events</th></tr></thead>
+    <tbody>
+    {% for m in members %}
+    <tr data-href="{{ url_for('admin.member', member_id=m.id) }}">
+      <td><a class="row-link" href="{{ url_for('admin.member', member_id=m.id) }}">
+        <span class="person"><span class="avatar soft">{{ (m.name or m.email)[:1]|upper }}</span><b>{{ m.name or '(no name)' }}</b></span></a></td>
+      <td class="muted">{{ m.email }}</td>
+      <td class="nowrap">{{ (m.phone or '–') if is_admin else (m.phone|mask_phone or '–') }}</td>
+      <td>{{ m.profession or '–' }}</td>
+      <td class="right">{% if m.events %}<span class="pill pill-checked_in">{{ m.events }} registered</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted center">{% if q %}No member matches "{{ q }}".{% else %}No members yet.{% if is_admin %} Import a file below.{% endif %}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if pages > 1 %}
+  <nav class="pager">
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('admin.members', q=q or None, page=page - 1) }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('admin.members', q=q or None, page=page + 1) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+
+{% if is_admin %}
+<section class="card import-card">
+  <form method="post" action="{{ url_for('admin.import_members') }}" enctype="multipart/form-data" class="import-row" data-once>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <span class="soft-icon">{{ icon('upload') }}</span>
+    <div class="grow">
+      <b>Import or update members</b>
+      <small>CSV from Brevo or an Excel (.xlsx) file. Members are matched by email: nobody is duplicated, and a Profession column is added to existing members.</small>
+    </div>
+    <input type="file" name="file" accept=".csv,.xlsx,text/csv" required aria-label="Members file">
+    <button class="btn btn-primary">{{ icon('upload') }}Import</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

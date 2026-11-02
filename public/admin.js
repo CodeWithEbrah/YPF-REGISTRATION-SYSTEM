@@ -26,7 +26,7 @@ async function search() {
   if (!response.ok) { setNote("Search failed. Please refresh the page."); return; }
   const contacts = await response.json();
   if (box.value.trim() !== q) return; // a newer search is on its way
-  if (!contacts.length) { setNote("No contacts found. Use \"Guest not in the contacts\" instead."); return; }
+  if (!contacts.length) { setNote("No member found. Use \"Guest not in Members\" instead."); return; }
   results.replaceChildren(...contacts.map(resultRow));
 }
 

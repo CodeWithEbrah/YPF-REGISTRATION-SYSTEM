@@ -36,12 +36,13 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `/admin/` | Admin, staff | Dashboard: totals, registrations per day, progress, link-to-arrival funnel, arrivals per half hour, latest registrations. Admins also see check-ins by staff, average time to register, things needing attention and the Brevo retry |
 | `/admin/send` | Admin, staff | Search contacts, send links (one or many), add a guest by hand |
 | `/admin/guests` | Admin, staff | Guest list with status filter and Resend |
-| `/admin/contacts/import` | Admin | Upload the Brevo contacts CSV |
+| `/admin/members` | Admin, staff | Members list with search; click a member for their details and event history. Admins import/update members from a Brevo CSV or Excel (.xlsx) file, matched by email. Staff see phone numbers as the last 3 digits only and cannot import |
+| `/account/password` | Admin, staff | Change your own password (forced after logging in with a one-time code) |
 | `/admin/events` | Admin | Create and edit events (name, date, venue), choose the active event, set the Brevo list |
 | `/admin/export.csv` | Admin | Download the full guest list with statuses (opens in Excel) |
 | `/admin/print` | Admin | Printable guest list with tick boxes, the backup if the venue internet fails |
 | `/admin/audit` | Admin | Every check-in and undo, with staff name and time |
-| `/admin/users` | Admin | Create staff/admin accounts, switch them off, set new passwords |
+| `/admin/users` | Admin | Create staff/admin accounts (the system gives a one-time code), switch them off, reset passwords |
 | `/gate/` | Admin, staff | Search by name, Check in, Undo, live count |
 | `/gate/register` | Admin | Register a guest at the gate (unused link, or no ticket / no email) |
 | `/register/<token>` | Guest | Registration form (only with a valid, unused link) |
@@ -55,6 +56,8 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
    Pick a region and note it; you will choose the same region on Vercel (step 3.5).
 2. Open **SQL Editor** → **New query**, paste the whole of `sql/schema.sql` and press **Run**.
    You should see "Success". (Run it only once, on an empty project.)
+   - **Updating a database created earlier?** Run each file in `sql/migrations/` that you have not run yet,
+     in number order, *before* deploying the code that needs it. They are safe to run twice.
 3. Click **Connect** (top of the project) → choose **Transaction pooler**. Copy that connection string.
    It uses port **6543**. Replace `[YOUR-PASSWORD]` with your database password. This is your `DATABASE_URL`.
    Do **not** use the "Direct connection" string: it does not cope with Vercel's many short connections.

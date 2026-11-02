@@ -15,7 +15,7 @@
 {% if event.is_test %}<p class="test-banner">Test event – links sent now are for testing only</p>{% endif %}
 <div class="grid-2 wide-left">
   <section class="card">
-    <div class="card-head"><h2>Find a paid guest in the contacts</h2></div>
+    <div class="card-head"><h2>Find a paid guest in Members</h2></div>
     <label class="search-field">{{ icon('search') }}
       <input id="search" type="search" autocomplete="off" placeholder="Search by name or email" aria-label="Search contacts">
     </label>
@@ -27,7 +27,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>Guest not in the contacts</h2></div>
+    <div class="card-head"><h2>Guest not in Members</h2></div>
     <p class="muted">For someone who paid for others, add each guest separately with their own email.</p>
     <form method="post" action="{{ url_for('admin.send_manual') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">

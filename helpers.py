@@ -6,6 +6,7 @@ import hmac
 import io
 import os
 import re
+import secrets
 from zoneinfo import ZoneInfo
 
 import phonenumbers
@@ -53,6 +54,18 @@ def registration_link(ticket_id):
     return f"{os.environ['BASE_URL'].rstrip('/')}/register/{make_token(ticket_id)}"
 
 
+def one_time_code():
+    """A short code like K7P2-M9QX for a new or reset account (no look-alike letters such as O/0, I/1)."""
+    alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    code = "".join(secrets.choice(alphabet) for _ in range(8))
+    return f"{code[:4]}-{code[4:]}"
+
+
+def mask_phone(phone):
+    """Show only the last 3 digits, e.g. •••• 678 (for staff)."""
+    return f"•••• {phone[-3:]}" if phone else ""
+
+
 def like_pattern(text):
     """Turn search text into a safe SQL ILIKE pattern that matches it anywhere (partial matches)."""
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -63,28 +76,61 @@ def eat(when, fmt="%d %b %Y, %I:%M %p"):
     return when.astimezone(EAT).strftime(fmt) if when else ""
 
 
-def parse_contacts_csv(text):
-    """Read a Brevo contacts export. Returns ({email: (name, phone)}, number_of_skipped_rows).
+# Accepted column headings (any capitalisation). The first one found is used.
+MEMBER_COLUMNS = {
+    "email": ["EMAIL", "E-MAIL", "EMAIL ADDRESS"],
+    "name": ["FIRSTNAME", "FIRST NAME", "NAME", "FULL NAME", "FULLNAME"],
+    "lastname": ["LASTNAME", "LAST NAME", "SURNAME"],
+    "phone": ["SMS", "PHONE", "PHONE NUMBER", "MOBILE", "WHATSAPP"],
+    "profession": ["PROFESSION", "OCCUPATION", "JOB", "JOB TITLE"],
+}
 
-    Needs an EMAIL column; FIRSTNAME (full name) and SMS (phone) are used when present.
+
+def parse_members_file(data, filename):
+    """Read a members file (Brevo CSV export or an Excel .xlsx sheet).
+
+    Returns ({email: {"name", "phone", "profession"}}, number_of_skipped_rows).
+    Needs an EMAIL column; name, phone (SMS) and profession are used when present.
     Rows without a valid email are skipped. Phone numbers that are not valid are left empty.
     """
-    first_line = text.split("\n", 1)[0]
-    reader = csv.DictReader(io.StringIO(text), delimiter=";" if first_line.count(";") > first_line.count(",") else ",")
-    columns = {(h or "").strip().upper(): h for h in reader.fieldnames or []}
-    if "EMAIL" not in columns:
-        raise ValueError("The file has no EMAIL column. Export the contacts from Brevo as CSV and upload that file.")
-    name_col, phone_col = columns.get("FIRSTNAME"), columns.get("SMS")
-    contacts, skipped = {}, 0
-    for row in reader:
-        email = clean_email(row.get(columns["EMAIL"]))
+    if filename.lower().endswith(".xlsx"):
+        from openpyxl import load_workbook  # loaded only when needed: it is a large library
+
+        try:
+            sheet = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
+        except Exception as e:  # not a real Excel file, or a damaged one
+            raise ValueError("This Excel file could not be opened. Save it again as .xlsx and try once more.") from e
+        rows = [["" if v is None else str(int(v)) if isinstance(v, float) and v.is_integer() else str(v) for v in row]
+                for row in sheet.iter_rows(values_only=True)]
+        rows = [r for r in rows if any(cell.strip() for cell in r)]  # drop empty rows
+    else:
+        text = data.decode("utf-8-sig", errors="replace")
+        first_line = text.split("\n", 1)[0]
+        rows = list(csv.reader(io.StringIO(text), delimiter=";" if first_line.count(";") > first_line.count(",") else ","))
+    if not rows:
+        raise ValueError("The file is empty.")
+
+    headings = [h.strip().upper() for h in rows[0]]
+    col = {key: next((headings.index(n) for n in names if n in headings), None) for key, names in MEMBER_COLUMNS.items()}
+    if col["email"] is None:
+        raise ValueError("The file has no EMAIL column. The columns found were: " + ", ".join(h for h in headings if h))
+
+    def cell(row, key):
+        i = col[key]
+        return row[i].strip() if i is not None and i < len(row) else ""
+
+    members, skipped = {}, 0
+    for row in rows[1:]:
+        email = clean_email(cell(row, "email"))
         if not email:
             skipped += 1
             continue
-        name = (row.get(name_col) or "").strip() if name_col else ""
-        phone = clean_phone(row.get(phone_col) or "") if phone_col else None
-        contacts[email] = (name, phone)  # a repeated email keeps its last row
-    return contacts, skipped
+        members[email] = {  # a repeated email keeps its last row
+            "name": " ".join(f"{cell(row, 'name')} {cell(row, 'lastname')}".split()),
+            "phone": clean_phone(cell(row, "phone")) if cell(row, "phone") else None,
+            "profession": cell(row, "profession")[:120] or None,
+        }
+    return members, skipped
 
 
 def load_env_file(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")):
