@@ -21,9 +21,50 @@ def active_event():
     return one("select * from events where active")
 
 
+def ticket_counts(event_id):
+    return one(
+        """select count(*) as total,
+                  count(*) filter (where link_sent_at is not null) as links_sent,
+                  count(*) filter (where status = 'link_sent') as waiting,
+                  count(*) filter (where status = 'registered') as registered,
+                  count(*) filter (where status = 'checked_in') as checked_in,
+                  count(*) filter (where link_sent_at is null and status = 'link_sent') as not_emailed
+             from tickets where event_id = %s""",
+        (event_id,),
+    )
+
+
 @bp.route("/")
 @login_required("admin")
 def home():
+    """Dashboard: totals, progress, latest registrations and anything that needs attention."""
+    event = active_event()
+    counts, latest = None, []
+    if event:
+        counts = ticket_counts(event["id"])
+        latest = all_rows(
+            """select coalesce(a.name, t.name) as name, t.status, t.registered_at
+                 from tickets t left join attendees a on a.id = t.attendee_id
+                where t.event_id = %s and t.registered_at is not null
+                order by t.registered_at desc limit 6""",
+            (event["id"],),
+        )
+    failed_syncs = all_rows(
+        "select name, email, brevo_sync_error from attendees where brevo_synced_at is null order by id"
+    )
+    return render_template("dashboard.html", event=event, counts=counts, latest=latest,
+                           failed_syncs=failed_syncs, statuses=STATUSES)
+
+
+@bp.route("/send")
+@login_required("admin")
+def send_page():
+    return render_template("send.html", event=active_event())
+
+
+@bp.route("/guests")
+@login_required("admin")
+def guests():
     event = active_event()
     status = request.args.get("status", "")
     tickets, counts = [], None
@@ -33,20 +74,9 @@ def home():
                 order by created_at desc""",
             (event["id"], status, status),
         )
-        counts = one(
-            """select count(*) filter (where link_sent_at is not null) as links_sent,
-                      count(*) filter (where status = 'link_sent') as waiting,
-                      count(*) filter (where status = 'registered') as registered,
-                      count(*) filter (where status = 'checked_in') as checked_in,
-                      count(*) filter (where link_sent_at is null and status = 'link_sent') as not_emailed
-                 from tickets where event_id = %s""",
-            (event["id"],),
-        )
-    failed_syncs = all_rows(
-        "select name, email, brevo_sync_error from attendees where brevo_synced_at is null order by id"
-    )
-    return render_template("admin.html", event=event, tickets=tickets, counts=counts, status=status,
-                           statuses=STATUSES, failed_syncs=failed_syncs)
+        counts = ticket_counts(event["id"])
+    return render_template("guests.html", event=event, tickets=tickets, counts=counts, status=status,
+                           statuses=STATUSES)
 
 
 @bp.route("/contacts/search")
@@ -82,14 +112,14 @@ def send_links():
     event = active_event()
     if not event:
         flash("There is no active event. Create one on the Events page first.", "error")
-        return redirect(url_for("admin.home"))
+        return redirect(url_for("admin.send_page"))
     ids = [request.form["only"]] if request.form.get("only") else request.form.getlist("contact_id")
     contacts = all_rows("select name, email from contacts where id = any(%s)", ([int(i) for i in ids if i.isdigit()],))
     if not contacts:
         flash("Nobody was selected.", "error")
     for c in contacts:
         flash(*create_ticket_and_send(event, c["name"] or c["email"], c["email"]))
-    return redirect(url_for("admin.home"))
+    return redirect(url_for("admin.send_page"))
 
 
 @bp.route("/tickets/manual", methods=["POST"])
@@ -105,7 +135,7 @@ def send_manual():
         flash("Please type the guest's full name and a valid email address.", "error")
     else:
         flash(*create_ticket_and_send(event, name, email))
-    return redirect(url_for("admin.home"))
+    return redirect(url_for("admin.send_page"))
 
 
 @bp.route("/tickets/<uuid:ticket_id>/resend", methods=["POST"])
@@ -117,7 +147,7 @@ def resend(ticket_id):
     else:
         event = one("select * from events where id = %s", (ticket["event_id"],))
         flash(*email_link(ticket_id, ticket["name"], ticket["email"], event))
-    return redirect(request.referrer or url_for("admin.home"))
+    return redirect(request.referrer or url_for("admin.guests"))
 
 
 def create_ticket_and_send(event, name, email):
@@ -133,7 +163,7 @@ def create_ticket_and_send(event, name, email):
     )
     if not created:
         return (f"{name} ({email}) already has a link for this event. Nothing new was created. "
-                "Use Resend in the guest list if they need the email again.", "warning")
+                "Use Resend on the Guest list page if they need the email again.", "warning")
     return email_link(ticket_id, name, email, event)
 
 
@@ -149,7 +179,7 @@ def email_link(ticket_id, name, email, event):
         })
     except BrevoError as e:
         return (f"The email to {name} ({email}) could not be sent: {e}. "
-                "The ticket is saved; press Resend in the guest list to try again.", "error")
+                "The ticket is saved; press Resend on the Guest list page to try again.", "error")
     run("update tickets set link_sent_at = now() where id = %s", (ticket_id,))
     return f"Link sent to {name} ({email}).", "success"
 

@@ -35,10 +35,10 @@ def register(token):
     if ticket["registered_at"]:
         return message("Already registered",
                        "This link has already been used to register, so it cannot be used again. "
-                       "If you did not register, " + CONTACT_YPF.lower())
+                       "If you did not register, " + CONTACT_YPF.lower(), ok=False)
     if not ticket["event_active"]:
         return message("Registration closed",
-                       "This link is for an event that is not open for registration. " + CONTACT_YPF)
+                       "This link is for an event that is not open for registration. " + CONTACT_YPF, ok=False)
 
     form = {"name": ticket["name"], "phone": "", "consent": False}
     errors = {}

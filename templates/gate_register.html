@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Register at the gate – YPF{% endblock %}
+{% set active = 'gate' %}
+{% block title %}Register at the gate – YPF Events{% endblock %}
+{% block heading %}Register at the gate{% endblock %}
+{% block sub %}{{ event.name }}{% endblock %}
 {% block body %}
-<p><a href="{{ url_for('gate.home') }}">← Back to the gate</a></p>
-<div class="card">
-  <h1>Register at the gate</h1>
-  <p class="muted">{{ event.name }}.
-    {% if ticket %}This guest paid and got a link but did not register.{% else %}For a paid guest who has no ticket (for example, no email).{% endif %}
-  </p>
+<a class="back-link" href="{{ url_for('gate.home') }}">{{ icon('arrow-left') }}Back to gate check-in</a>
+<div class="card narrow-card">
+  <div class="card-head"><h2>{% if ticket %}Paid guest who did not register{% else %}Guest without a ticket{% endif %}</h2></div>
+  <p class="muted">{% if ticket %}This guest got a link but never filled in the form. Fill it in with them now.{% else %}For a paid guest who has no ticket, for example someone without an email address.{% endif %}</p>
 
-  {% if errors.form %}<p class="flash error">{{ errors.form }}</p>{% endif %}
+  {% if errors.form %}<div class="flash error">{{ icon('alert') }}<span>{{ errors.form }}</span></div>{% endif %}
 
   <form method="post" onsubmit="this.querySelector('button').disabled = true">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -26,7 +27,7 @@
     {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
 
     {% if ticket %}
-    <label>Email <input value="{{ ticket.email or '' }}" disabled></label>
+    <label>Email <span class="locked-input">{{ icon('lock') }}<input value="{{ ticket.email or '' }}" disabled></span></label>
     {% else %}
     <label>Email (optional)
       <input name="email" type="email" value="{{ form.email }}">
@@ -40,7 +41,7 @@
     </label>
     {% if errors.consent %}<p class="field-error">{{ errors.consent }}</p>{% endif %}
 
-    <button class="big">Register guest</button>
+    <button class="btn btn-primary btn-block btn-lg">{{ icon('user-check') }}Register guest</button>
   </form>
 </div>
 {% endblock %}

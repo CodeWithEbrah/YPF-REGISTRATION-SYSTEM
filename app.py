@@ -4,14 +4,15 @@ Vercel finds the Flask `app` in this file and runs it as one serverless function
 Locally: `python app.py`, then open http://localhost:5000
 """
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from flask import Flask, abort, redirect, request, session, url_for
+from markupsafe import Markup
 
 from auth import bp as auth_bp, check_csrf, csrf_token
 from brevo import retry_failed_syncs
 from db import close_db, run
-from helpers import eat, load_env_file, message
+from helpers import EAT, eat, load_env_file, message
 from routes.admin import bp as admin_bp
 from routes.gate import bp as gate_bp
 from routes.register import bp as register_bp
@@ -30,6 +31,11 @@ app.config.update(
 )
 app.jinja_env.filters["eat"] = eat
 app.jinja_env.globals["csrf_token"] = csrf_token
+app.jinja_env.globals["now"] = lambda: datetime.now(EAT)
+# {{ icon("search") }} draws a line icon from public/icons.svg
+app.jinja_env.globals["icon"] = lambda name, cls="": Markup(
+    f'<svg class="icon {cls}" aria-hidden="true"><use href="/icons.svg#{name}"/></svg>'
+)
 app.before_request(check_csrf)
 app.teardown_appcontext(close_db)
 

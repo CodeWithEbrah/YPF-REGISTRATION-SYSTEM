@@ -1,12 +1,17 @@
 {% extends "base.html" %}
+{% set bare = true %}
 {% block title %}Register – {{ ticket.event_name }}{% endblock %}
-{% block body %}
-{% if ticket.is_test %}<p class="test-banner">TEST EVENT – this is not a real registration</p>{% endif %}
-<div class="card">
-  <h1>Register for {{ ticket.event_name }}</h1>
-  <p class="muted">{{ ticket.event_date.strftime('%A %d %B %Y') }}{% if ticket.venue %} · {{ ticket.venue }}{% endif %}</p>
+{% block plain %}
+{% if ticket.is_test %}<p class="test-banner">Test event – this is not a real registration</p>{% endif %}
+<div class="card form-card">
+  <p class="eyebrow">Guest registration</p>
+  <h1>{{ ticket.event_name }}</h1>
+  <div class="event-meta">
+    <span>{{ icon('calendar') }}{{ ticket.event_date.strftime('%A %d %B %Y') }}</span>
+    {% if ticket.venue %}<span>{{ icon('map-pin') }}{{ ticket.venue }}</span>{% endif %}
+  </div>
 
-  {% if errors.form %}<p class="flash error">{{ errors.form }}</p>{% endif %}
+  {% if errors.form %}<div class="flash error">{{ icon('alert') }}<span>{{ errors.form }}</span></div>{% endif %}
 
   <form method="post" onsubmit="this.querySelector('button').disabled = true">
     <label>Full name
@@ -21,7 +26,7 @@
     {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
 
     <label>Email
-      <input value="{{ ticket.email }}" disabled>
+      <span class="locked-input">{{ icon('lock') }}<input value="{{ ticket.email }}" disabled></span>
     </label>
     <p class="hint">This is the email your link was sent to. It cannot be changed.</p>
 
@@ -31,7 +36,7 @@
     </label>
     {% if errors.consent %}<p class="field-error">{{ errors.consent }}</p>{% endif %}
 
-    <button class="big">Register</button>
+    <button class="btn btn-primary btn-block btn-lg">Complete registration</button>
   </form>
 </div>
 {% endblock %}

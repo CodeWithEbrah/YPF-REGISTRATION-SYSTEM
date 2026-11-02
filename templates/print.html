@@ -1,27 +1,35 @@
 {% extends "base.html" %}
+{% set active = 'print' %}
 {% block title %}Guest list – {{ event.name }}{% endblock %}
-{% block width %}wide{% endblock %}
+{% block heading %}Printable guest list{% endblock %}
+{% block sub %}Backup for the gate if the internet fails. Tick guests off by hand, then check them in on the system later.{% endblock %}
 {% block body %}
-<div class="print-head">
-  <h1>{{ event.name }} – guest list</h1>
-  <p class="muted">{{ event.date.strftime('%A %d %B %Y') }}{% if event.venue %} · {{ event.venue }}{% endif %}
-    · printed {{ printed_at.strftime('%d %b %Y, %I:%M %p') }} EAT · {{ guests|length }} guests</p>
-  <p class="no-print">
-    <button onclick="window.print()">Print / save as PDF</button>
-    Use this if the internet fails at the venue: tick guests off by hand, then check them in on the system later.
-  </p>
+<div class="no-print print-actions">
+  <button class="btn btn-primary" onclick="window.print()">{{ icon('printer') }}Print or save as PDF</button>
 </div>
-<table class="print-table">
-  <tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Status now</th><th>Arrived</th></tr>
-  {% for g in guests %}
-  <tr>
-    <td>{{ loop.index }}</td>
-    <td><b>{{ g.name }}</b></td>
-    <td>{{ g.phone or '' }}</td>
-    <td>{{ g.email or '' }}</td>
-    <td>{{ statuses[g.status] }}</td>
-    <td class="tickbox">☐</td>
-  </tr>
-  {% endfor %}
-</table>
+<section class="card print-sheet">
+  <div class="print-head">
+    <img src="/img/logo.png" alt="Young Professionals Forum">
+    <div>
+      <h2>{{ event.name }}</h2>
+      <p class="muted">{{ event.date.strftime('%A %d %B %Y') }}{% if event.venue %} · {{ event.venue }}{% endif %}
+        · {{ guests|length }} guests · printed {{ printed_at.strftime('%d %b %Y, %I:%M %p') }} EAT</p>
+    </div>
+  </div>
+  <table class="print-table">
+    <thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Status now</th><th class="center">Arrived</th></tr></thead>
+    <tbody>
+    {% for g in guests %}
+    <tr>
+      <td class="muted">{{ loop.index }}</td>
+      <td><b>{{ g.name }}</b></td>
+      <td class="nowrap">{{ g.phone or '' }}</td>
+      <td>{{ g.email or '' }}</td>
+      <td>{{ statuses[g.status] }}</td>
+      <td class="center"><span class="tickbox" aria-label="tick box"></span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endblock %}

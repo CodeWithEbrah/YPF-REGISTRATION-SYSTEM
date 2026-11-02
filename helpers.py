@@ -96,8 +96,8 @@ def load_env_file(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), 
                 os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
-def message(title, text, status=200):
-    """A simple friendly page with a heading and one paragraph."""
+def message(title, text, status=200, ok=None):
+    """A simple friendly page with a heading and one paragraph. ok=True shows a tick, otherwise a notice icon."""
     from flask import render_template
 
-    return render_template("message.html", title=title, text=text), status
+    return render_template("message.html", title=title, text=text, ok=status < 400 if ok is None else ok), status

@@ -1,4 +1,4 @@
-// Type-ahead contact search on the admin Guests page.
+// Type-ahead contact search on the admin "Send links" page.
 const box = document.getElementById("search");
 const results = document.getElementById("results");
 const bulk = document.getElementById("bulk");
@@ -21,16 +21,30 @@ if (box) {
 async function search() {
   const q = box.value.trim();
   bulk.hidden = true;
-  if (q.length < 2) { results.replaceChildren(); return; }
+  if (q.length < 2) { setNote("Type at least 2 letters to search."); return; }
   const response = await fetch("/admin/contacts/search?q=" + encodeURIComponent(q));
-  if (!response.ok) { results.textContent = "Search failed. Please refresh the page."; return; }
+  if (!response.ok) { setNote("Search failed. Please refresh the page."); return; }
   const contacts = await response.json();
   if (box.value.trim() !== q) return; // a newer search is on its way
-  if (!contacts.length) {
-    results.textContent = "No contacts found. Use \"Guest not in the contacts?\" below.";
-    return;
-  }
+  if (!contacts.length) { setNote("No contacts found. Use \"Guest not in the contacts\" instead."); return; }
   results.replaceChildren(...contacts.map(resultRow));
+}
+
+function setNote(text) {
+  const p = document.createElement("p");
+  p.className = "muted";
+  p.textContent = text;
+  results.replaceChildren(p);
+}
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "/icons.svg#" + name);
+  svg.append(use);
+  return svg;
 }
 
 // Built with textContent (never innerHTML) so names can't inject HTML.
@@ -38,25 +52,35 @@ function resultRow(c) {
   const row = document.createElement("div");
   row.className = "result";
   const label = document.createElement("label");
-  const details = document.createElement("span");
-  details.textContent = `${c.name || "(no name)"} · ${c.email}${c.phone ? " · " + c.phone : ""}`;
+  const avatar = document.createElement("span");
+  avatar.className = "avatar soft";
+  avatar.textContent = (c.name || c.email)[0].toUpperCase();
+  const text = document.createElement("span");
+  text.className = "result-text";
+  const name = document.createElement("b");
+  name.textContent = c.name || "(no name)";
+  const details = document.createElement("small");
+  details.textContent = c.email + (c.phone ? " · " + c.phone : "");
+  text.append(name, details);
+
   if (c.ticket) {
     const badge = document.createElement("span");
-    badge.className = "badge";
+    badge.className = "pill pill-link_sent";
     badge.textContent = c.ticket;
-    label.append(details, badge);
-    row.append(label);
+    label.append(avatar, text);
+    row.append(label, badge);
   } else {
     const tick = document.createElement("input");
     tick.type = "checkbox";
     tick.name = "contact_id";
     tick.value = c.id;
+    tick.setAttribute("aria-label", "Select " + (c.name || c.email));
     const send = document.createElement("button");
     send.name = "only";
     send.value = c.id;
-    send.className = "small";
-    send.textContent = "Send link";
-    label.append(tick, details);
+    send.className = "btn btn-sm";
+    send.append(icon("send"), "Send link");
+    label.append(tick, avatar, text);
     row.append(label, send);
   }
   return row;

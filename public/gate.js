@@ -16,56 +16,72 @@ async function search() {
   if (!response.ok) { show("Search failed. Check the internet connection and try again.", "error"); return; }
   const guests = await response.json();
   if (box.value.trim() !== q) return; // a newer search is on its way
-  if (!guests.length) { results.textContent = "No guest found with that name."; return; }
+  if (!guests.length) {
+    const empty = document.createElement("p");
+    empty.className = "card muted center";
+    empty.textContent = "No guest found with that name.";
+    results.replaceChildren(empty);
+    return;
+  }
   results.replaceChildren(...guests.map(guestRow));
 }
 
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", "/icons.svg#" + name);
+  svg.append(use);
+  return svg;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+const LABELS = { registered: "Registered", checked_in: "Checked in", link_sent: "Not registered" };
+
 // Built with textContent (never innerHTML) so names can't inject HTML.
 function guestRow(g) {
-  const row = document.createElement("div");
-  row.className = "guest " + g.status;
-  const who = document.createElement("div");
-  const name = document.createElement("strong");
-  name.textContent = g.name;
-  const info = document.createElement("span");
-  info.className = "muted";
-  info.textContent = g.phone_end ? ` · phone …${g.phone_end}` : "";
-  who.append(name, info);
-  if (g.checked_in) {
-    const when = document.createElement("div");
-    when.className = "good";
-    when.textContent = "Checked in " + g.checked_in;
-    who.append(when);
-  }
-  const actions = document.createElement("div");
-  actions.className = "actions";
+  const row = el("div", "guest " + g.status);
+  const who = el("div", "guest-who");
+  const avatar = el("span", "avatar soft lg", g.name[0].toUpperCase());
+  const text = el("div");
+  text.append(el("strong", "", g.name));
+  const meta = el("div", "guest-meta");
+  meta.append(el("span", "pill pill-" + g.status, LABELS[g.status]));
+  if (g.phone_end) meta.append(el("span", "muted", "Phone ending " + g.phone_end));
+  if (g.checked_in) meta.append(el("span", "muted", g.checked_in));
+  text.append(meta);
+  who.append(avatar, text);
+
+  const actions = el("div", "actions");
   if (g.status === "registered") {
-    actions.append(button("Check in", "big-action", () => act("checkin", g)));
+    actions.append(button("Check in", "btn btn-primary btn-xl", "check", () => act("checkin", g)));
   } else if (g.status === "checked_in") {
-    actions.append(button("Undo", "undo", () => {
+    actions.append(button("Undo", "btn btn-lg", "undo", () => {
       if (confirm(`Undo the check-in for ${g.name}?`)) act("undo", g);
     }));
   } else if (GATE.isAdmin) {
-    const register = document.createElement("a");
-    register.className = "button";
+    const register = el("a", "btn btn-primary btn-lg");
     register.href = "/gate/register?ticket=" + g.id;
-    register.textContent = "Register now";
+    register.append(icon("user-plus"), "Register now");
     actions.append(register);
-    if (g.has_email) actions.append(button("Resend link", "undo", () => resend(g)));
+    if (g.has_email) actions.append(button("Resend link", "btn btn-lg", "mail", () => resend(g)));
   } else {
-    const wait = document.createElement("span");
-    wait.className = "bad";
-    wait.textContent = "Not registered – ask an admin";
-    actions.append(wait);
+    actions.append(el("span", "pill pill-error", "Ask an admin to register them"));
   }
   row.append(who, actions);
   return row;
 }
 
-function button(text, cls, onClick) {
-  const b = document.createElement("button");
-  b.textContent = text;
-  b.className = cls;
+function button(text, cls, iconName, onClick) {
+  const b = el("button", cls);
+  b.append(icon(iconName), text);
   b.addEventListener("click", onClick);
   return b;
 }
@@ -86,12 +102,12 @@ async function resend(g) {
   const form = new FormData();
   form.append("csrf", GATE.csrf);
   const response = await fetch(`/admin/tickets/${g.id}/resend`, { method: "POST", body: form });
-  show(response.ok ? `Link email sent again to ${g.name}. Check the Guests page if it does not arrive.` :
-                     "Could not resend the link. Try from the Guests page.", response.ok ? "success" : "error");
+  show(response.ok ? `Link email sent again to ${g.name}. Check the Guest list if it does not arrive.` :
+                     "Could not resend the link. Try from the Guest list page.", response.ok ? "success" : "error");
 }
 
 function show(text, kind) {
-  note.textContent = text;
+  note.replaceChildren(icon(kind === "success" ? "check-circle" : "alert"), el("span", "", text));
   note.className = "flash " + kind;
   note.hidden = false;
 }
@@ -104,6 +120,7 @@ async function refreshCounts() {
     document.getElementById("checked-in").textContent = c.checked_in;
     document.getElementById("registered").textContent = c.registered;
     document.getElementById("not-registered").textContent = c.not_registered;
+    document.getElementById("progress-bar").style.width = (c.registered ? Math.round(100 * c.checked_in / c.registered) : 0) + "%";
   } catch { /* offline for a moment; try again next time */ }
 }
 

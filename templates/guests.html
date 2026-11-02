@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set active = 'guests' %}
+{% block title %}Guest list – YPF Events{% endblock %}
+{% block heading %}Guest list{% endblock %}
+{% block sub %}{% if event %}{{ event.name }}{% endif %}{% endblock %}
+{% block body %}
+{% if not event %}
+<div class="card empty-state">
+  <h2>No active event</h2>
+  <a class="btn btn-primary" href="{{ url_for('admin.events') }}">Go to Events</a>
+</div>
+{% else %}
+<section class="card">
+  <div class="card-head">
+    <nav class="tabs">
+      <a href="{{ url_for('admin.guests') }}" class="{{ 'on' if not status }}">All <b>{{ counts.total }}</b></a>
+      <a href="{{ url_for('admin.guests', status='link_sent') }}" class="{{ 'on' if status == 'link_sent' }}">Waiting to register <b>{{ counts.waiting }}</b></a>
+      <a href="{{ url_for('admin.guests', status='registered') }}" class="{{ 'on' if status == 'registered' }}">Registered <b>{{ counts.registered }}</b></a>
+      <a href="{{ url_for('admin.guests', status='checked_in') }}" class="{{ 'on' if status == 'checked_in' }}">Checked in <b>{{ counts.checked_in }}</b></a>
+    </nav>
+    <div class="head-actions">
+      <a class="btn btn-sm" href="{{ url_for('admin.export_csv') }}">{{ icon('download') }}CSV</a>
+      <a class="btn btn-sm" href="{{ url_for('admin.print_list') }}" target="_blank">{{ icon('printer') }}Print</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Link emailed</th><th>Registered</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tickets %}
+    <tr>
+      <td><b>{{ t.name }}</b></td>
+      <td class="muted">{{ t.email or '–' }}</td>
+      <td>{% if t.status == 'link_sent' and not t.link_sent_at %}<span class="pill pill-error">Email not sent</span>
+          {% else %}<span class="pill pill-{{ t.status }}">{{ statuses[t.status] }}</span>{% endif %}</td>
+      <td class="nowrap">{{ t.link_sent_at|eat }}</td>
+      <td class="nowrap">{{ t.registered_at|eat }}</td>
+      <td class="right">
+        {% if t.status == 'link_sent' and t.email %}
+        <form method="post" action="{{ url_for('admin.resend', ticket_id=t.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-sm">{{ icon('mail') }}Resend</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted center">No guests here yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Log in – YPF{% endblock %}
-{% block body %}
-<div class="card">
-  <h1>YPF staff log in</h1>
+{% set bare = true %}
+{% block title %}Log in – YPF Events{% endblock %}
+{% block plain %}
+<div class="card form-card">
+  <span class="card-icon">{{ icon('lock') }}</span>
+  <h1>Staff log in</h1>
+  <p class="muted">Event registration and gate check-in for YPF organisers and gate staff.</p>
   <form method="post">
     <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-    <button class="big">Log in</button>
+    <button class="btn btn-primary btn-block btn-lg">Log in</button>
   </form>
 </div>
 {% endblock %}

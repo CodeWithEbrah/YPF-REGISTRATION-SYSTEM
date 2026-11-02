@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% set active = 'dashboard' %}
+{% block title %}Dashboard – YPF Events{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block sub %}{% if event %}{{ event.name }} · {{ event.date.strftime('%d %B %Y') }}{% endif %}{% endblock %}
+{% block body %}
+{% if not event %}
+<div class="card empty-state">
+  <span class="card-icon">{{ icon('calendar') }}</span>
+  <h2>No active event</h2>
+  <p class="muted">Create an event and press "Make active" to start sending registration links.</p>
+  <a class="btn btn-primary" href="{{ url_for('admin.events') }}">{{ icon('plus') }}Go to Events</a>
+</div>
+{% else %}
+{% if event.is_test %}<p class="test-banner">Test event – links sent now are for testing only</p>{% endif %}
+
+{% set reg_total = counts.registered + counts.checked_in %}
+{% macro pct(part, whole) %}{{ (100 * part / whole)|round|int if whole else 0 }}{% endmacro %}
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('send') }}</span>
+    <div><p class="stat-label">Links sent</p><p class="stat-value">{{ counts.links_sent }}</p>
+      <p class="stat-sub">{{ counts.total }} tickets created</p></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('check-circle') }}</span>
+    <div><p class="stat-label">Registered</p><p class="stat-value">{{ reg_total }}</p>
+      <p class="stat-sub"><b>{{ pct(reg_total, counts.total) }}%</b> of tickets</p></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('user-check') }}</span>
+    <div><p class="stat-label">Checked in</p><p class="stat-value">{{ counts.checked_in }}</p>
+      <p class="stat-sub"><b>{{ pct(counts.checked_in, reg_total) }}%</b> of registered</p></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('clock') }}</span>
+    <div><p class="stat-label">Waiting to register</p><p class="stat-value">{{ counts.waiting }}</p>
+      <p class="stat-sub">link sent, form not filled</p></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Registration progress</h2>
+      <a class="link-more" href="{{ url_for('admin.guests') }}">View guest list</a></div>
+    {% set t = counts.total or 1 %}
+    {% set a = 100 * counts.checked_in / t %}
+    {% set b = a + 100 * counts.registered / t %}
+    <div class="ring-wrap">
+      <div class="ring" style="--a: {{ a }}%; --b: {{ b }}%;">
+        <div class="ring-center"><b>{{ counts.total }}</b><span>tickets</span></div>
+      </div>
+      <ul class="legend">
+        <li><i class="dot dot-1"></i>Checked in<b>{{ counts.checked_in }}</b></li>
+        <li><i class="dot dot-2"></i>Registered, not yet arrived<b>{{ counts.registered }}</b></li>
+        <li><i class="dot dot-3"></i>Waiting to register<b>{{ counts.waiting }}</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Quick access</h2></div>
+    <div class="quick">
+      <a href="{{ url_for('admin.send_page') }}">{{ icon('send') }}<span>Send registration links</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('gate.home') }}">{{ icon('user-check') }}<span>Open gate check-in</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.import_contacts') }}">{{ icon('upload') }}<span>Import Brevo contacts</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.print_list') }}" target="_blank">{{ icon('printer') }}<span>Printable guest list</span>{{ icon('chevron-right', 'chev') }}</a>
+      <a href="{{ url_for('admin.export_csv') }}">{{ icon('download') }}<span>Download CSV</span>{{ icon('chevron-right', 'chev') }}</a>
+    </div>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Latest registrations</h2>
+      <a class="link-more" href="{{ url_for('admin.guests', status='registered') }}">See all</a></div>
+    {% for g in latest %}
+    <div class="list-row">
+      <span class="avatar soft">{{ g.name[:1]|upper }}</span>
+      <div class="grow"><b>{{ g.name }}</b><small>{{ g.registered_at|eat }}</small></div>
+      <span class="pill pill-{{ g.status }}">{{ statuses[g.status] }}</span>
+    </div>
+    {% else %}
+    <p class="muted">Nobody has registered yet.</p>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Needs attention</h2></div>
+    <div class="list-row">
+      <span class="soft-icon {{ 'warn' if counts.not_emailed }}">{{ icon('mail') }}</span>
+      <div class="grow"><b>Link emails not sent</b><small>Find "Email not sent" on the Guest list and press Resend</small></div>
+      <span class="count-badge">{{ counts.not_emailed }}</span>
+    </div>
+    <div class="list-row">
+      <span class="soft-icon">{{ icon('clock') }}</span>
+      <div class="grow"><b>Waiting to register</b><small>Resend the link or register them at the gate</small></div>
+      <span class="count-badge">{{ counts.waiting }}</span>
+    </div>
+    <div class="list-row">
+      <span class="soft-icon {{ 'warn' if failed_syncs }}">{{ icon('refresh') }}</span>
+      <div class="grow"><b>Not yet saved in Brevo</b>
+        <small>{% if failed_syncs %}{{ failed_syncs|map(attribute='name')|join(', ')|truncate(80) }}. Retried daily.{% else %}All registrations are in Brevo{% endif %}</small></div>
+      {% if failed_syncs %}
+      <form method="post" action="{{ url_for('admin.retry_syncs') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-sm">Retry now</button>
+      </form>
+      {% endif %}
+      <span class="count-badge">{{ failed_syncs|length }}</span>
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

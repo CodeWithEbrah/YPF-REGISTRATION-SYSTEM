@@ -1,56 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Events – YPF{% endblock %}
-{% block width %}wide{% endblock %}
+{% set active = 'events' %}
+{% block title %}Events – YPF Events{% endblock %}
+{% block heading %}Events{% endblock %}
+{% block sub %}Only the active event accepts registrations and check-ins{% endblock %}
 {% block body %}
-<h1>Events</h1>
-<p class="muted">Only the <b>active</b> event accepts registrations, and links are sent for the active event.</p>
-
 <section class="card">
+  <div class="card-head"><h2>All events</h2></div>
   <div class="table-wrap">
   <table>
-    <tr><th>Event</th><th>Date</th><th>Venue</th><th>Tickets</th><th>Brevo list ID</th><th></th></tr>
+    <thead><tr><th>Event</th><th>Date</th><th>Venue</th><th>Tickets</th><th>Brevo list ID</th><th class="right">Status</th></tr></thead>
+    <tbody>
     {% for e in events %}
     <tr>
-      <td>{{ e.name }}{% if e.is_test %} <span class="badge">TEST</span>{% endif %}</td>
-      <td>{{ e.date.strftime('%d %b %Y') }}</td>
-      <td>{{ e.venue }}</td>
+      <td><b>{{ e.name }}</b>{% if e.is_test %} <span class="pill pill-test">Test</span>{% endif %}</td>
+      <td class="nowrap">{{ e.date.strftime('%d %b %Y') }}</td>
+      <td>{{ e.venue or '–' }}</td>
       <td>{{ e.tickets }}</td>
       <td>
-        <form method="post" class="row">
+        <form method="post" class="inline-form">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <input type="hidden" name="event_id" value="{{ e.id }}">
-          <input name="brevo_list_id" value="{{ e.brevo_list_id or '' }}" inputmode="numeric" size="5">
-          <button class="small" name="action" value="set_list">Save</button>
+          <input name="brevo_list_id" value="{{ e.brevo_list_id or '' }}" inputmode="numeric" class="input-sm" aria-label="Brevo list ID">
+          <button class="btn btn-sm" name="action" value="set_list">Save</button>
         </form>
       </td>
-      <td>
-        {% if e.active %}<b class="good">Active</b>{% else %}
+      <td class="right">
+        {% if e.active %}<span class="pill pill-checked_in">Active</span>{% else %}
         <form method="post">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <input type="hidden" name="event_id" value="{{ e.id }}">
-          <button class="small" name="action" value="activate">Make active</button>
+          <button class="btn btn-sm" name="action" value="activate">Make active</button>
         </form>
         {% endif %}
       </td>
     </tr>
     {% else %}
-    <tr><td colspan="6" class="muted">No events yet.</td></tr>
+    <tr><td colspan="6" class="muted center">No events yet. Create one below.</td></tr>
     {% endfor %}
+    </tbody>
   </table>
   </div>
 </section>
 
-<section class="card">
-  <h2>Create an event</h2>
+<section class="card narrow-card">
+  <div class="card-head"><h2>Create an event</h2></div>
   <form method="post">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label>Name <input name="name" placeholder="YPF Annual Dinner 2026" required></label>
-    <label>Date <input name="date" type="date" required></label>
+    <div class="form-row">
+      <label>Date <input name="date" type="date" required></label>
+      <label>Brevo list ID <input name="brevo_list_id" inputmode="numeric" placeholder="optional"></label>
+    </div>
     <label>Venue <input name="venue"></label>
-    <label>Brevo list ID <input name="brevo_list_id" inputmode="numeric" placeholder="optional, e.g. 7"></label>
-    <p class="hint">In Brevo: Contacts → Lists → the number in the ID column. Registered guests are added to this list.</p>
-    <label class="check"><input type="checkbox" name="is_test" value="yes"> <span>This is a test event (shows a TEST banner)</span></label>
-    <button class="big" name="action" value="create">Create event</button>
+    <p class="hint">Brevo list ID: in Brevo, Contacts, Lists, the number in the ID column. Registered guests are added to that list.</p>
+    <label class="check"><input type="checkbox" name="is_test" value="yes"> <span>This is a test event (shows a test banner)</span></label>
+    <button class="btn btn-primary btn-block" name="action" value="create">{{ icon('plus') }}Create event</button>
   </form>
 </section>
 {% endblock %}

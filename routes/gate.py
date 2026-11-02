@@ -35,7 +35,7 @@ def short_time(when):
 def home():
     event = active_event()
     if not event:
-        return message("No active event", "An admin needs to make an event active first.")
+        return message("No active event", "An admin needs to make an event active first.", ok=False)
     return render_template("gate.html", event=event, counts=counts(event["id"]))
 
 
@@ -150,7 +150,7 @@ def register_on_spot():
     or a new guest with no ticket (email optional)."""
     event = active_event()
     if not event:
-        return message("No active event", "Make an event active first.")
+        return message("No active event", "Make an event active first.", ok=False)
     ticket = None
     try:
         ticket_id = uuid.UUID(request.values.get("ticket", ""))

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set active = 'send' %}
+{% block title %}Send links – YPF Events{% endblock %}
+{% block heading %}Send links{% endblock %}
+{% block sub %}Email personal registration links to guests who have paid{% endblock %}
+{% block body %}
+{% if not event %}
+<div class="card empty-state">
+  <span class="card-icon">{{ icon('calendar') }}</span>
+  <h2>No active event</h2>
+  <p class="muted">Links are always sent for the active event. Make an event active first.</p>
+  <a class="btn btn-primary" href="{{ url_for('admin.events') }}">Go to Events</a>
+</div>
+{% else %}
+{% if event.is_test %}<p class="test-banner">Test event – links sent now are for testing only</p>{% endif %}
+<div class="grid-2 wide-left">
+  <section class="card">
+    <div class="card-head"><h2>Find a paid guest in the contacts</h2></div>
+    <label class="search-field">{{ icon('search') }}
+      <input id="search" type="search" autocomplete="off" placeholder="Search by name or email" aria-label="Search contacts">
+    </label>
+    <form method="post" action="{{ url_for('admin.send_links') }}" id="send-form">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div id="results" class="results"><p class="muted">Type at least 2 letters to search.</p></div>
+      <button id="bulk" class="btn btn-primary btn-block" hidden>{{ icon('send') }}Send links to ticked guests</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Guest not in the contacts</h2></div>
+    <p class="muted">For someone who paid for others, add each guest separately with their own email.</p>
+    <form method="post" action="{{ url_for('admin.send_manual') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Full name <input name="name" required></label>
+      <label>Email <input name="email" type="email" required></label>
+      <button class="btn btn-primary btn-block">{{ icon('send') }}Send link</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+<script src="/admin.js"></script>
+{% endblock %}

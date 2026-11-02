@@ -23,7 +23,7 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `routes/admin.py` | Admin pages: guests and links, contact import, events, staff accounts |
 | `routes/gate.py` | Gate page: search, check in, undo, live count, welcome email, registering on the spot |
 | `templates/` | The HTML pages |
-| `public/` | CSS and JavaScript (served directly by Vercel) |
+| `public/` | CSS, JavaScript, `icons.svg` (line icons) and `img/` (YPF logo files), served directly by Vercel |
 | `sql/schema.sql` | Creates the whole database from scratch |
 | `scripts/create_admin.py` | Creates a login account. See [docs/FIRST_ADMIN.md](docs/FIRST_ADMIN.md) |
 | `tests/` | Quick automatic checks (`python -m pytest`) |
@@ -33,7 +33,9 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | Address | Who | What |
 |---|---|---|
 | `/login` | Admin, staff | Log in |
-| `/admin/` | Admin | Search contacts, send links (one or many), add a guest by hand, Resend, guest list with status filter, Brevo retry |
+| `/admin/` | Admin | Dashboard: totals, progress, latest registrations, things needing attention, Brevo retry |
+| `/admin/send` | Admin | Search contacts, send links (one or many), add a guest by hand |
+| `/admin/guests` | Admin | Guest list with status filter and Resend |
 | `/admin/contacts/import` | Admin | Upload the Brevo contacts CSV |
 | `/admin/events` | Admin | Create events, choose the active event, set the Brevo list |
 | `/admin/export.csv` | Admin | Download the full guest list with statuses (opens in Excel) |
