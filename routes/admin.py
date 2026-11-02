@@ -5,13 +5,14 @@ import io
 import uuid
 from datetime import date, datetime, timedelta
 
+import psycopg
 from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
 
 from auth import login_required, safe_next
 from brevo import BrevoError, retry_failed_syncs, send_template
 from db import all_rows, get_db, one, run
-from helpers import (EAT, clean_email, eat, hash_token, like_pattern, make_token, mask_phone, one_time_code,
+from helpers import (EAT, clean_email, clean_phone, eat, hash_token, like_pattern, make_token, mask_phone, one_time_code,
                      parse_members_file, registration_link)
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -288,10 +289,23 @@ def members():
                            is_admin=session["role"] == "admin")
 
 
-@bp.route("/members/<int:member_id>")
+@bp.route("/members/<int:member_id>", methods=["GET", "POST"])
 @login_required()
 def member(member_id):
     m = one("select * from contacts where id = %s", (member_id,)) or abort(404)
+    if request.method == "POST":
+        if session["role"] != "admin":
+            abort(403)
+        if request.form.get("action") == "delete":
+            run("delete from contacts where id = %s", (member_id,))
+            flash(f"{m['name'] or m['email']} was removed from Members. Their tickets and registrations are kept.", "success")
+            return redirect(url_for("admin.members"))
+        problem = save_member(member_id)
+        if problem:
+            flash(problem, "error")
+        else:
+            flash("Member details saved.", "success")
+        return redirect(url_for("admin.member", member_id=member_id))
     # Every ticket for this person: sent to their email, or registered with their email.
     history = all_rows(
         """select e.name as event_name, e.date, e.is_test, t.status, t.link_sent_at, t.registered_at, t.checked_in_at,
@@ -302,6 +316,26 @@ def member(member_id):
         (m["email"], m["email"]),
     )
     return render_template("member.html", m=m, history=history, statuses=STATUSES, is_admin=session["role"] == "admin")
+
+
+def save_member(member_id):
+    """Save the edit form for one member. Returns a problem message, or None when saved."""
+    name = " ".join(request.form.get("name", "").split())
+    email = clean_email(request.form.get("email"))
+    typed_phone = request.form.get("phone", "").strip()
+    phone = clean_phone(typed_phone) if typed_phone else None
+    if not email:
+        return "Please enter a valid email address."
+    if typed_phone and not phone:
+        return ("This phone number is not valid. Kenyan numbers like 0712 345 678 are fine; "
+                "for other countries start with + and the country code. Leave it empty if unknown.")
+    try:
+        run("""update contacts set name = %s, email = %s, phone = %s, profession = %s, updated_at = now()
+                where id = %s""",
+            (name, email, phone, request.form.get("profession", "").strip()[:120] or None, member_id))
+    except psycopg.errors.UniqueViolation:
+        return "Another member already uses this email address."
+    return None
 
 
 @bp.route("/members/import", methods=["POST"])

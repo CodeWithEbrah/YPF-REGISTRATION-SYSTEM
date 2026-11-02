@@ -6,16 +6,18 @@
 {% block body %}
 <section class="card">
   <div class="card-head">
-    <form method="get" class="member-search">
+    <form method="get" action="{{ url_for('admin.members') }}" class="member-search" data-live-search="members-results">
       <label class="search-field">{{ icon('search') }}
-        <input name="q" type="search" value="{{ q }}" placeholder="Search name, email, phone or profession" aria-label="Search members">
+        <input name="q" type="search" value="{{ q }}" placeholder="Search name, email, phone or profession"
+               aria-label="Search members" autocomplete="off">
       </label>
       <button class="btn">Search</button>
-      {% if q %}<a class="btn btn-ghost" href="{{ url_for('admin.members') }}">Clear</a>{% endif %}
     </form>
-    <span class="muted small-note">{% if q %}{{ stats.found }} found · {% endif %}{{ stats.with_profession }} with a profession</span>
+    <span class="muted small-note">{{ stats.with_profession }} with a profession</span>
   </div>
 
+  <div id="members-results" aria-live="polite">
+  {% if q %}<p class="muted small-note">{{ stats.found }} found for "{{ q }}"</p>{% endif %}
   <div class="table-wrap">
   <table class="clickable">
     <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Profession</th><th class="right">Events</th></tr></thead>
@@ -43,6 +45,7 @@
     {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('admin.members', q=q or None, page=page + 1) }}">Next</a>{% endif %}
   </nav>
   {% endif %}
+  </div>
 </section>
 
 {% if is_admin %}

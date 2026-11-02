@@ -21,6 +21,29 @@
       <div><dt>{{ icon('shield') }}Profession</dt><dd>{{ m.profession or 'Not recorded' }}</dd></div>
       <div><dt>{{ icon('clock') }}Last updated</dt><dd>{{ m.updated_at|eat }}</dd></div>
     </dl>
+
+    {% if is_admin %}
+    <details class="edit-box">
+      <summary class="btn btn-sm">{{ icon('file-text') }}Edit details</summary>
+      <form method="post" data-once>
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <div class="form-row">
+          <label>Full name <input name="name" value="{{ m.name }}" maxlength="100"></label>
+          <label>Profession <input name="profession" value="{{ m.profession or '' }}" maxlength="120"></label>
+        </div>
+        <div class="form-row">
+          <label>Email <input name="email" type="email" value="{{ m.email }}" required></label>
+          <label>Phone <input name="phone" type="tel" value="{{ m.phone or '' }}" placeholder="0712 345 678"></label>
+        </div>
+        <p class="hint">Changing the email does not change registration links that were already sent.</p>
+        <div class="edit-actions">
+          <button class="btn btn-primary" name="action" value="update">{{ icon('check') }}Save changes</button>
+          <button class="btn btn-danger" name="action" value="delete" formnovalidate
+                  data-confirm="Delete {{ m.name or m.email }} from Members? Their tickets and registrations are kept.">Delete member</button>
+        </div>
+      </form>
+    </details>
+    {% endif %}
   </section>
 
   <section class="card">
