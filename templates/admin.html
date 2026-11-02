@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Guests – YPF{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+{% if not event %}
+<div class="card">
+  <h1>No active event</h1>
+  <p>Create an event and press "Make active" on the <a href="{{ url_for('admin.events') }}">Events page</a> first.</p>
+</div>
+{% else %}
+{% if event.is_test %}<p class="test-banner">TEST EVENT – links sent now are for testing only</p>{% endif %}
+<h1>{{ event.name }}</h1>
+<p class="muted">{{ event.date.strftime('%A %d %B %Y') }}{% if event.venue %} · {{ event.venue }}{% endif %}</p>
+
+<div class="counts">
+  <div><b>{{ counts.total }}</b>links created</div>
+  <div><b>{{ counts.waiting }}</b>waiting to register</div>
+  <div><b>{{ counts.registered + counts.checked_in }}</b>registered</div>
+  <div><b>{{ counts.checked_in }}</b>checked in</div>
+</div>
+{% if counts.not_emailed %}
+<p class="flash error">{{ counts.not_emailed }} link email(s) failed to send. Find "Email not sent" in the list below and press Resend.</p>
+{% endif %}
+
+<section class="card">
+  <h2>Send a link to a paid guest</h2>
+  <label>Search contacts by name or email
+    <input id="search" type="search" autocomplete="off" placeholder="Type at least 2 letters…">
+  </label>
+  <form method="post" action="{{ url_for('admin.send_links') }}" id="send-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <div id="results"></div>
+    <button id="bulk" class="big" hidden>Send links to ticked guests</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Guest not in the contacts?</h2>
+  <p class="muted">Type their details. Someone who paid for others: add each guest separately with their own email.</p>
+  <form method="post" action="{{ url_for('admin.send_manual') }}" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input name="name" placeholder="Full name" required>
+    <input name="email" type="email" placeholder="Email" required>
+    <button>Send link</button>
+  </form>
+</section>
+{% endif %}
+
+{% if failed_syncs %}
+<section class="card">
+  <h2>{{ failed_syncs|length }} guest(s) not yet saved in Brevo</h2>
+  <p class="muted">Their registration is safe. The system retries once a day, or you can retry now.</p>
+  <ul>
+    {% for a in failed_syncs %}<li>{{ a.name }} ({{ a.email or 'no email' }}){% if a.brevo_sync_error %} – <span class="muted">{{ a.brevo_sync_error }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('admin.retry_syncs') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button>Retry Brevo sync now</button>
+  </form>
+</section>
+{% endif %}
+
+{% if event %}
+<section class="card">
+  <h2>Guest list</h2>
+  <nav class="filters">
+    <a href="{{ url_for('admin.home') }}" {% if not status %}class="on"{% endif %}>All</a>
+    {% for key, label in statuses.items() %}
+    <a href="{{ url_for('admin.home', status=key) }}" {% if status == key %}class="on"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Name</th><th>Email</th><th>Status</th><th>Link emailed</th><th>Registered</th><th></th></tr>
+    {% for t in tickets %}
+    <tr>
+      <td>{{ t.name }}</td>
+      <td>{{ t.email or '' }}</td>
+      <td>{% if t.status == 'link_sent' and not t.link_sent_at %}<span class="bad">Email not sent</span>{% else %}{{ statuses[t.status] }}{% endif %}</td>
+      <td>{{ t.link_sent_at|eat }}</td>
+      <td>{{ t.registered_at|eat }}</td>
+      <td>
+        {% if t.status == 'link_sent' and t.email %}
+        <form method="post" action="{{ url_for('admin.resend', ticket_id=t.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="small">Resend</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No guests here yet.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+{% endif %}
+<script src="/admin.js"></script>
+{% endblock %}

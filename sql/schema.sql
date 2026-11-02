@@ -1,0 +1,110 @@
+-- YPF Events Registration & Check-in System
+-- Creates every table, rule and index from scratch.
+-- Paste the whole file into Supabase -> SQL Editor -> Run. Safe to run only on an EMPTY database.
+-- All times are stored in UTC (timestamptz); the app shows them in East Africa Time.
+
+-- Login accounts for admins and gate staff. Guests never log in.
+create table users (
+    id            bigint generated always as identity primary key,
+    name          text not null,
+    email         text not null unique check (email = lower(trim(email))),
+    password_hash text not null,
+    role          text not null check (role in ('admin', 'staff')),
+    active        boolean not null default true,
+    created_at    timestamptz not null default now()
+);
+
+create table events (
+    id            bigint generated always as identity primary key,
+    name          text not null,
+    date          date not null,
+    venue         text not null default '',
+    active        boolean not null default false,
+    is_test       boolean not null default false,  -- test events show a TEST banner everywhere
+    brevo_list_id integer,                          -- Brevo list that this event's attendees are added to
+    created_at    timestamptz not null default now()
+);
+-- Only one event can be the active (open) event at a time.
+create unique index events_one_active on events (active) where active;
+
+-- Copy of the Brevo contact list, used for searching when sending links.
+create table contacts (
+    id         bigint generated always as identity primary key,
+    name       text not null default '',
+    phone      text check (phone ~ '^\+[1-9][0-9]{6,14}$'),
+    email      text not null unique check (email = lower(trim(email))),
+    updated_at timestamptz not null default now()
+);
+
+-- People who actually registered. One row per real person across all events.
+-- Phone and email each identify exactly one person.
+create table attendees (
+    id               bigint generated always as identity primary key,
+    name             text not null,
+    phone            text not null unique check (phone ~ '^\+[1-9][0-9]{6,14}$'),
+    email            text unique check (email = lower(trim(email))),  -- empty only for guests registered at the gate without email
+    consent_given_at timestamptz not null,
+    brevo_synced_at  timestamptz,          -- empty = sync pending or failed
+    brevo_sync_error text,                 -- last Brevo error, shown to admins
+    created_at       timestamptz not null default now(),
+    updated_at       timestamptz not null default now()
+);
+
+-- One ticket per guest per event. Holds the personal link and tracks the guest.
+create table tickets (
+    id              uuid primary key,
+    event_id        bigint not null references events (id),
+    name            text not null,
+    email           text check (email = lower(trim(email))),
+    token_hash      text not null unique,   -- SHA-256 of the link token; the token itself is never stored
+    link_sent_at    timestamptz,            -- empty = the link email has not gone out (yet)
+    registered_at   timestamptz,            -- set once = link used up
+    attendee_id     bigint references attendees (id),
+    status          text not null default 'link_sent'
+                    check (status in ('link_sent', 'registered', 'checked_in')),
+    checked_in_at   timestamptz,
+    checked_in_by   text,
+    welcome_sent_at timestamptz,
+    created_at      timestamptz not null default now(),
+    unique (event_id, email),               -- one ticket per email per event
+    unique (event_id, attendee_id),         -- one ticket per person per event
+    -- Keep status and timestamps in agreement so the data can never contradict itself.
+    check ((status = 'link_sent') = (registered_at is null)),
+    check (registered_at is null or attendee_id is not null),
+    check ((status = 'checked_in') = (checked_in_at is not null))
+);
+create index tickets_event_status on tickets (event_id, status);
+
+-- Permanent record of every check-in and undo.
+create table checkin_log (
+    id         bigint generated always as identity primary key,
+    ticket_id  uuid not null references tickets (id),
+    action     text not null check (action in ('check_in', 'undo')),
+    staff_user text not null,
+    timestamp  timestamptz not null default now()
+);
+
+-- The log may never be edited or deleted.
+create function checkin_log_read_only() returns trigger language plpgsql as $$
+begin
+    raise exception 'checkin_log is permanent and cannot be changed';
+end $$;
+create trigger checkin_log_no_change before update or delete on checkin_log
+    for each row execute function checkin_log_read_only();
+
+-- Counts failed attempts (wrong links, wrong passwords) per IP address to slow down guessing.
+create table rate_limits (
+    key          text not null,
+    window_start timestamptz not null,
+    hits         integer not null default 0,
+    primary key (key, window_start)
+);
+
+-- The app connects with the database password, so Supabase's public API should not see these tables.
+alter table users       enable row level security;
+alter table events      enable row level security;
+alter table contacts    enable row level security;
+alter table attendees   enable row level security;
+alter table tickets     enable row level security;
+alter table checkin_log enable row level security;
+alter table rate_limits enable row level security;

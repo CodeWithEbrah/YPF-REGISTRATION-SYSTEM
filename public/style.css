@@ -1,0 +1,70 @@
+/* One stylesheet for every page. Mobile first: works on phones, then widens on laptops. */
+:root {
+  --green: #0b6b3a;
+  --green-dark: #084d2a;
+  --red: #b42318;
+  --amber: #8a5a00;
+  --text: #1d2939;
+  --muted: #667085;
+  --line: #d0d5dd;
+  --bg: #f5f7f6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+main { margin: 0 auto; padding: 16px; }
+main.narrow { max-width: 560px; }
+main.wide { max-width: 1100px; }
+h1 { font-size: 1.6rem; margin: .4em 0; }
+h2 { font-size: 1.2rem; margin: 0 0 .6em; }
+a { color: var(--green); }
+
+.topbar { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--green); color: #fff; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.topbar a, .topbar .link { color: #fff; }
+
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin: 16px 0; }
+.muted, .hint { color: var(--muted); }
+.hint { font-size: .9rem; margin: -6px 0 12px; }
+
+label { display: block; font-weight: 600; margin-bottom: 12px; }
+input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 1rem; border: 1px solid var(--line); border-radius: 8px; }
+input:disabled { background: #eef0f2; color: var(--muted); }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: normal; }
+label.check input { width: 24px; height: 24px; flex: none; margin-top: 2px; }
+
+button { padding: 10px 16px; font-size: 1rem; font-weight: 600; color: #fff; background: var(--green); border: 0; border-radius: 8px; cursor: pointer; }
+button:hover { background: var(--green-dark); }
+button:disabled { opacity: .6; }
+button.big { width: 100%; padding: 16px; font-size: 1.15rem; margin-top: 8px; }
+button.small { padding: 6px 12px; font-size: .9rem; }
+button.link { background: none; padding: 0; font-weight: normal; text-decoration: underline; }
+
+.flash { padding: 12px 14px; border-radius: 8px; background: #e7f4ec; border: 1px solid #a6d8b8; }
+.flash.error { background: #fdecea; border-color: #f2b8b5; color: var(--red); }
+.flash.warning { background: #fff6e0; border-color: #f0d28a; color: var(--amber); }
+.field-error { color: var(--red); margin: -6px 0 12px; font-weight: 600; }
+.test-banner { background: var(--amber); color: #fff; text-align: center; font-weight: 700; padding: 8px; border-radius: 8px; }
+.good { color: var(--green); }
+.bad { color: var(--red); font-weight: 600; }
+.badge { display: inline-block; font-size: .8rem; padding: 2px 8px; border-radius: 99px; background: #eef0f2; color: var(--muted); margin-left: 6px; }
+
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.counts div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--muted); }
+.counts b { display: block; font-size: 1.8rem; color: var(--text); }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row input { flex: 1 1 180px; width: auto; margin: 0; }
+
+.result { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.result label { display: flex; gap: 10px; align-items: center; margin: 0; font-weight: normal; }
+.result input { width: 22px; height: 22px; flex: none; }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.filters a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; }
+.filters a.on { background: var(--green); color: #fff; border-color: var(--green); }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--muted); font-weight: 600; }
+td form { margin: 0; }

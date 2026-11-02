@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Import contacts – YPF{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Import Brevo contacts</h1>
+  <p>Contacts in the system: <b>{{ total.n }}</b>{% if total.last %} (last change {{ total.last|eat }}){% endif %}</p>
+  <ol>
+    <li>In Brevo, open <b>Contacts</b>, select all contacts and choose <b>Export</b> as CSV.</li>
+    <li>Make sure the export includes <b>EMAIL</b>, <b>FIRSTNAME</b> and <b>SMS</b>.</li>
+    <li>Upload the file here. You can do this again any time: existing contacts are updated, new ones added, nobody is duplicated.</li>
+  </ol>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="file" name="file" accept=".csv,text/csv" required>
+    <button class="big">Import</button>
+  </form>
+</div>
+{% endblock %}

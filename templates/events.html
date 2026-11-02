@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Events – YPF{% endblock %}
+{% block width %}wide{% endblock %}
+{% block body %}
+<h1>Events</h1>
+<p class="muted">Only the <b>active</b> event accepts registrations, and links are sent for the active event.</p>
+
+<section class="card">
+  <div class="table-wrap">
+  <table>
+    <tr><th>Event</th><th>Date</th><th>Venue</th><th>Tickets</th><th>Brevo list ID</th><th></th></tr>
+    {% for e in events %}
+    <tr>
+      <td>{{ e.name }}{% if e.is_test %} <span class="badge">TEST</span>{% endif %}</td>
+      <td>{{ e.date.strftime('%d %b %Y') }}</td>
+      <td>{{ e.venue }}</td>
+      <td>{{ e.tickets }}</td>
+      <td>
+        <form method="post" class="row">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="event_id" value="{{ e.id }}">
+          <input name="brevo_list_id" value="{{ e.brevo_list_id or '' }}" inputmode="numeric" size="5">
+          <button class="small" name="action" value="set_list">Save</button>
+        </form>
+      </td>
+      <td>
+        {% if e.active %}<b class="good">Active</b>{% else %}
+        <form method="post">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="event_id" value="{{ e.id }}">
+          <button class="small" name="action" value="activate">Make active</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No events yet.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Create an event</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Name <input name="name" placeholder="YPF Annual Dinner 2026" required></label>
+    <label>Date <input name="date" type="date" required></label>
+    <label>Venue <input name="venue"></label>
+    <label>Brevo list ID <input name="brevo_list_id" inputmode="numeric" placeholder="optional, e.g. 7"></label>
+    <p class="hint">In Brevo: Contacts → Lists → the number in the ID column. Registered guests are added to this list.</p>
+    <label class="check"><input type="checkbox" name="is_test" value="yes"> <span>This is a test event (shows a TEST banner)</span></label>
+    <button class="big" name="action" value="create">Create event</button>
+  </form>
+</section>
+{% endblock %}

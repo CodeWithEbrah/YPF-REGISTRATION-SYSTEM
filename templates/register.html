@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Register – {{ ticket.event_name }}{% endblock %}
+{% block body %}
+{% if ticket.is_test %}<p class="test-banner">TEST EVENT – this is not a real registration</p>{% endif %}
+<div class="card">
+  <h1>Register for {{ ticket.event_name }}</h1>
+  <p class="muted">{{ ticket.event_date.strftime('%A %d %B %Y') }}{% if ticket.venue %} · {{ ticket.venue }}{% endif %}</p>
+
+  {% if errors.form %}<p class="flash error">{{ errors.form }}</p>{% endif %}
+
+  <form method="post" onsubmit="this.querySelector('button').disabled = true">
+    <label>Full name
+      <input name="name" value="{{ form.name }}" autocomplete="name" maxlength="100" required>
+    </label>
+    {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+
+    <label>Phone number
+      <input name="phone" type="tel" value="{{ form.phone }}" autocomplete="tel" placeholder="0712 345 678" required>
+    </label>
+    <p class="hint">Kenyan numbers like 0712 345 678 are fine. Other countries: start with + and the country code.</p>
+    {% if errors.phone %}<p class="field-error">{{ errors.phone }}</p>{% endif %}
+
+    <label>Email
+      <input value="{{ ticket.email }}" disabled>
+    </label>
+    <p class="hint">This is the email your link was sent to. It cannot be changed.</p>
+
+    <label class="check">
+      <input type="checkbox" name="consent" value="yes" {% if form.consent %}checked{% endif %}>
+      <span>I agree to YPF storing my details and contacting me about events.</span>
+    </label>
+    {% if errors.consent %}<p class="field-error">{{ errors.consent }}</p>{% endif %}
+
+    <button class="big">Register</button>
+  </form>
+</div>
+{% endblock %}

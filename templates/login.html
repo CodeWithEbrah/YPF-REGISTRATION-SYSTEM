@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Log in – YPF{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>YPF staff log in</h1>
+  <form method="post">
+    <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="big">Log in</button>
+  </form>
+</div>
+{% endblock %}
