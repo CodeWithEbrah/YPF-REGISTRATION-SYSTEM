@@ -15,7 +15,7 @@ document.querySelectorAll("form[data-once]").forEach((form) =>
 
 // Search boxes marked data-live-search update the results while typing (the page itself still works without it).
 document.querySelectorAll("form[data-live-search]").forEach((form) => {
-  const target = document.getElementById(form.dataset.liveSearch);
+  const id = form.dataset.liveSearch;
   let timer, latest = 0;
   form.addEventListener("input", () => {
     clearTimeout(timer);
@@ -25,8 +25,9 @@ document.querySelectorAll("form[data-live-search]").forEach((form) => {
       try {
         const html = await (await fetch(url)).text();
         if (mine !== latest) return; // a newer search has started
-        const fresh = new DOMParser().parseFromString(html, "text/html").getElementById(form.dataset.liveSearch);
-        if (fresh) { target.replaceWith(fresh); history.replaceState(null, "", url); bindRows(fresh); }
+        const fresh = new DOMParser().parseFromString(html, "text/html").getElementById(id);
+        // Look the results area up each time: the previous one has been replaced by an earlier search.
+        if (fresh) { document.getElementById(id).replaceWith(fresh); history.replaceState(null, "", url); bindRows(fresh); }
       } catch { /* offline for a moment: the Search button still works */ }
     }, 250);
   });
