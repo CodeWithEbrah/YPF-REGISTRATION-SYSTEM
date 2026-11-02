@@ -36,6 +36,19 @@ app.jinja_env.globals["now"] = lambda: datetime.now(EAT)
 app.jinja_env.globals["icon"] = lambda name, cls="": Markup(
     f'<svg class="icon {cls}" aria-hidden="true"><use href="/icons.svg#{name}"/></svg>'
 )
+REQUIRED_SETTINGS = ["DATABASE_URL", "SECRET_KEY", "TOKEN_SECRET", "BASE_URL"]
+
+
+@app.before_request
+def check_settings():
+    """Say clearly which setting is missing instead of failing later with a vague error."""
+    missing = [name for name in REQUIRED_SETTINGS if not os.environ.get(name)]
+    if missing:
+        return message("Setup not finished",
+                       f"These settings are missing on the server: {', '.join(missing)}. "
+                       "Add them in Vercel → Settings → Environment Variables, then redeploy.", 500)
+
+
 app.before_request(check_csrf)
 app.teardown_appcontext(close_db)
 

@@ -24,6 +24,7 @@ def _post(path, payload, timeout=10):
         method="POST",
         headers={
             "api-key": os.environ["BREVO_API_KEY"],
+            "user-agent": "ypf-events/1.0",  # Brevo's firewall blocks some requests with Python's default user agent
             "content-type": "application/json",
             "accept": "application/json",
         },
@@ -34,7 +35,7 @@ def _post(path, payload, timeout=10):
             return json.loads(body) if body else {}
     except urllib.error.HTTPError as e:
         raise BrevoError(f"Brevo said {e.code}: {e.read().decode(errors='replace')[:300]}") from e
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (urllib.error.URLError, OSError, ValueError) as e:  # network drops, timeouts, a garbled reply
         raise BrevoError(f"Could not reach Brevo: {e}") from e
 
 
