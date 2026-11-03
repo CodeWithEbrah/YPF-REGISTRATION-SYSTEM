@@ -4,6 +4,7 @@
 {% block heading %}Printable guest list{% endblock %}
 {% block sub %}Backup for the gate if the internet fails. Tick guests off by hand, then check them in on the system later.{% endblock %}
 {% block body %}
+<a class="back-link no-print" href="{{ url_for('admin.home') }}" data-back>{{ icon('arrow-left') }}Back</a>
 <div class="no-print print-actions">
   <button class="btn btn-primary" type="button" data-print>{{ icon('printer') }}Print or save as PDF</button>
 </div>

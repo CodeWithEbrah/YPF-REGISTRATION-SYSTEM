@@ -401,6 +401,7 @@ table.clickable tbody tr:hover .row-link b { color: var(--green-dark); text-deco
 @media (max-width: 520px) { .details div { grid-template-columns: 1fr; gap: 2px; } }
 .mini-stats.single { grid-template-columns: 1fr; margin: 0; }
 .edit-box { margin-top: 16px; }
+.edit-box.add-member { margin-top: 0; }
 .edit-box summary { list-style: none; }
 .edit-box summary::-webkit-details-marker { display: none; }
 .edit-box[open] summary { margin-bottom: 14px; background: var(--tint-2); }

@@ -46,6 +46,14 @@ bindRows(document);
 // Buttons marked data-print open the print dialog.
 document.querySelectorAll("[data-print]").forEach((el) => el.addEventListener("click", () => window.print()));
 
+// Links marked data-back return to the previous page of this site (the link's own address is the fallback).
+document.querySelectorAll("[data-back]").forEach((el) => el.addEventListener("click", (e) => {
+  if (document.referrer.startsWith(location.origin) && history.length > 1) {
+    e.preventDefault();
+    history.back();
+  }
+}));
+
 // Auto-logout after 30 minutes without clicks, typing or scrolling (the server enforces the same limit).
 if (document.body.classList.contains("app")) {
   const IDLE_MS = 30 * 60 * 1000, PING_MS = 5 * 60 * 1000;

@@ -367,24 +367,48 @@ def member(member_id):
     return render_template("member.html", m=m, history=history, statuses=STATUSES, is_admin=session["role"] == "admin")
 
 
-def save_member(member_id):
-    """Save the edit form for one member. Returns a problem message, or None when saved."""
+def member_form():
+    """Read the add/edit member form. Returns ((name, email, phone, profession), None) or (None, problem)."""
     name = " ".join(request.form.get("name", "").split())
     email = clean_email(request.form.get("email"))
     typed_phone = request.form.get("phone", "").strip()
     phone = clean_phone(typed_phone) if typed_phone else None
     if not email:
-        return "Please enter a valid email address."
+        return None, "Please enter a valid email address."
     if typed_phone and not phone:
-        return ("This phone number is not valid. Kenyan numbers like 0712 345 678 are fine; "
-                "for other countries start with + and the country code. Leave it empty if unknown.")
+        return None, ("This phone number is not valid. Kenyan numbers like 0712 345 678 are fine; "
+                      "for other countries start with + and the country code. Leave it empty if unknown.")
+    return (name, email, phone, request.form.get("profession", "").strip()[:120] or None), None
+
+
+def save_member(member_id):
+    """Save the edit form for one member. Returns a problem message, or None when saved."""
+    values, problem = member_form()
+    if problem:
+        return problem
     try:
         run("""update contacts set name = %s, email = %s, phone = %s, profession = %s, updated_at = now()
-                where id = %s""",
-            (name, email, phone, request.form.get("profession", "").strip()[:120] or None, member_id))
+                where id = %s""", values + (member_id,))
     except psycopg.errors.UniqueViolation:
         return "Another member already uses this email address."
     return None
+
+
+@bp.route("/members/add", methods=["POST"])
+@login_required("admin")
+def add_member():
+    """Add one member by hand, for when there is no file to import."""
+    values, problem = member_form()
+    if problem:
+        flash(problem, "error")
+        return redirect(url_for("admin.members"))
+    added = one("""insert into contacts (name, email, phone, profession) values (%s, %s, %s, %s)
+                   on conflict (email) do nothing returning id""", values)
+    if not added:
+        flash(f"A member with the email {values[1]} already exists.", "error")
+        return redirect(url_for("admin.members", q=values[1]))
+    flash(f"{values[0] or values[1]} was added to Members.", "success")
+    return redirect(url_for("admin.member", member_id=added["id"]))
 
 
 @bp.route("/members/import", methods=["POST"])

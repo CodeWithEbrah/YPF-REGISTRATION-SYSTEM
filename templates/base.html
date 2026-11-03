@@ -31,7 +31,7 @@
       {{ nav_link('admin.users', 'Staff accounts', 'shield', 'users') }}
       <p class="nav-label">Reports</p>
       {{ nav_link('admin.audit', 'Check-in log', 'history', 'audit') }}
-      <a href="{{ url_for('admin.print_list') }}" class="nav-link" target="_blank">{{ icon('printer') }}<span>Printable list</span></a>
+      {{ nav_link('admin.print_list', 'Printable list', 'printer', 'print') }}
       <a href="{{ url_for('admin.export_csv') }}" class="nav-link">{{ icon('download') }}<span>Export CSV</span></a>
       {% else %}
       {{ nav_link('admin.members', 'Members', 'contact', 'members') }}
