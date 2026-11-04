@@ -37,9 +37,11 @@ def clean_phone(value):
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
 
 
-# A person's name for a poster: letters (any language) in words joined by a space, hyphen or apostrophe.
-# A full stop may only end a word (initials like "J. Kamau"), so "evil.com" and other links never match.
-POSTER_NAME_RE = re.compile(r"[^\W\d_]+\.?(?:[ '’-][^\W\d_]+\.?)*")
+# A person's name for a poster: words of letters (any language) joined by a space or hyphen. After its first letter a
+# word may hold apostrophes of any kind phones type (O'Brien, Ng’ang’a). A full stop may only end a word
+# (initials like "J. Kamau"), so "evil.com" and other links never match.
+_NAME_WORD = r"[^\W\d_](?:[^\W\d_]|['’‘ʼ])*\.?"  # [^\W\d_] is "a letter"
+POSTER_NAME_RE = re.compile(rf"{_NAME_WORD}(?:[ -]{_NAME_WORD})*")
 
 
 def clean_poster_name(value):

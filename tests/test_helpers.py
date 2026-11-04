@@ -20,10 +20,11 @@ def test_question_is_tidied_and_links_refused():
 
 
 def test_poster_name_allows_real_names_only():
-    for good in ["Jane Wanjiku", "O'Brien", "Mary-Jane Achieng", "J. Kamau", "Zoë Müller", "Ng’ang’a"]:
+    for good in ["Jane Wanjiku", "O'Brien", "Mary-Jane Achieng", "J. Kamau", "Zoë Müller", "Ng’ang’a", "Ng‘ang‘a",
+                 "O'", "D'Angelo O'Neil", "Wanjiku'"]:
         assert clean_poster_name(good) == good
     assert clean_poster_name("  Jane   Doe ") == "Jane Doe"
-    for bad in ["", "evil.com", "http://x.co", "www.site.org", "<script>", "Jane2", "a@b", "Jane  .", "x" * 33,
+    for bad in ["", "'Brien", "evil.com", "evil'.com", "http://x.co", "www.site.org", "<script>", "Jane2", "a@b", "Jane  .", "x" * 33,
                 "javascript:alert(1)", "Jane_Doe", "Jane/../etc"]:
         assert clean_poster_name(bad) is None, bad
 

@@ -12,9 +12,9 @@ const statusLine = document.getElementById("poster-status");
 const buttons = document.querySelectorAll("[data-poster-action]:not([data-poster-action=copy])");
 const spot = { x: +canvas.dataset.x, y: +canvas.dataset.y, r: +canvas.dataset.r };
 
-// Same rule as the server (helpers.POSTER_NAME_RE): words of letters joined by space, hyphen or apostrophe;
+// Same rule as the server (helpers.POSTER_NAME_RE): words of letters (apostrophes allowed) joined by space or hyphen;
 // a full stop only after a word, so links like "evil.com" are refused.
-const NAME_RE = /^\p{L}+\.?(?:[ '’-]\p{L}+\.?)*$/u;
+const NAME_RE = /^\p{L}[\p{L}'’‘ʼ]*\.?(?:[ -]\p{L}[\p{L}'’‘ʼ]*\.?)*$/u;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const MAX_PHOTO_MB = 20;
 

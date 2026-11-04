@@ -5,7 +5,7 @@ const PosterDraw = (() => {
   const FONT = '"Plus Jakarta Sans", system-ui, sans-serif';
   const GREEN = "#3f9a2b", GREEN_DEEP = "#0f2a1b", YELLOW = "#f6c21c";
   // Space the whole overlay takes around the circle centre, in radii (the name plate is the widest and lowest part).
-  const BOX = { half: 1.32, top: 1.12, bottom: 1.74 };
+  const BOX = { half: 1.42, top: 1.12, bottom: 1.78 };
 
   const sizeOf = (img) => [img.naturalWidth || img.width, img.naturalHeight || img.height];
 
@@ -61,9 +61,9 @@ const PosterDraw = (() => {
     drawPhoto(c, x, y, r, photo, zoom, pan);
     const badgeY = y + r + 6 * s;
     if ("letterSpacing" in c) c.letterSpacing = `${2 * s}px`;
-    pill(c, "I’LL BE ATTENDING", x, badgeY, Math.round(25 * s), YELLOW, GREEN_DEEP, 30 * s, 400 * s);
+    pill(c, "I’LL BE ATTENDING", x, badgeY, Math.round(27 * s), YELLOW, GREEN_DEEP, 32 * s, 420 * s);
     if ("letterSpacing" in c) c.letterSpacing = "0px";
-    pill(c, name || "Your Name", x, badgeY + 78 * s, Math.round(40 * s), "#fff", name ? GREEN_DEEP : "#9aa89f", 34 * s, 440 * s);
+    pill(c, name || "Your Name", x, badgeY + 82 * s, Math.round(46 * s), "#fff", name ? GREEN_DEEP : "#9aa89f", 36 * s, 476 * s);
   }
 
   // Move a spot so the whole overlay stays on the poster.
