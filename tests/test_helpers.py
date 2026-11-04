@@ -7,8 +7,16 @@ os.environ.setdefault("TOKEN_SECRET", "test-secret")
 
 from datetime import date  # noqa: E402
 
-from helpers import (clean_email, clean_phone, clean_poster_name, hash_token, image_type, long_date,  # noqa: E402
-                     make_token, mask_phone, one_time_code, parse_members_file)
+from helpers import (clean_email, clean_phone, clean_poster_name, clean_question, hash_token, image_type,  # noqa: E402
+                     long_date, make_token, mask_phone, one_time_code, parse_members_file)
+
+
+def test_question_is_tidied_and_links_refused():
+    assert clean_question("  How   do I\x00 join?\n\n\n\nThanks ") == ("How do I join?\n\nThanks", None)
+    assert clean_question("What is the plan for 2027, e.g. mentoring?")[1] is None
+    for bad in ["see http://x.co", "visit www.evil.org", "go to evil.com now", "bit.ly/abc", "HTTPS://A.B"]:
+        assert clean_question(bad)[0] is None, bad
+    assert clean_question("x" * 301)[0] is None
 
 
 def test_poster_name_allows_real_names_only():

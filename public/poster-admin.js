@@ -93,10 +93,3 @@ canvas.addEventListener("pointermove", (e) => {
   draw();
 });
 ["pointerup", "pointercancel"].forEach((t) => canvas.addEventListener(t, () => (drag = null)));
-
-document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () =>
-  navigator.clipboard?.writeText(b.dataset.copy).then(() => {
-    const label = b.lastChild.textContent;
-    b.lastChild.textContent = "Copied!";
-    setTimeout(() => (b.lastChild.textContent = label), 1500);
-  })));

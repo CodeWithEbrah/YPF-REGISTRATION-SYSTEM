@@ -68,6 +68,18 @@ if (document.body.classList.contains("app")) {
   restart();
 }
 
+// Buttons marked data-copy="text" copy that text and say so for a moment.
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () =>
+  navigator.clipboard?.writeText(b.dataset.copy).then(() => {
+    const label = b.lastChild.textContent;
+    b.lastChild.textContent = "Copied!";
+    setTimeout(() => (b.lastChild.textContent = label), 1500);
+  })));
+
+// Forms marked data-refresh-after-submit open their result in a new tab; this page then reloads to show the change.
+document.querySelectorAll("form[data-refresh-after-submit]").forEach((form) =>
+  form.addEventListener("submit", () => setTimeout(() => location.reload(), 1500)));
+
 // Buttons marked data-confirm ask before submitting.
 document.querySelectorAll("[data-confirm]").forEach((el) =>
   el.addEventListener("click", (e) => { if (!confirm(el.dataset.confirm)) e.preventDefault(); })

@@ -105,6 +105,31 @@ create table rate_limits (
     primary key (key, window_start)
 );
 
+-- Live Q&A pads (/qa/<code>): questions everyone sees as they are typed, open only between opens_at and closes_at.
+create table qa_pads (
+    id         bigint generated always as identity primary key,
+    event_id   bigint not null references events (id) on delete cascade,
+    code       text not null unique,
+    title      text not null,
+    opens_at   timestamptz not null,
+    closes_at  timestamptz not null,
+    created_at timestamptz not null default now()
+);
+-- Every change takes the next number, so screens only fetch what changed since they last looked.
+create sequence qa_version;
+create table qa_entries (
+    id         bigint generated always as identity primary key,
+    pad_id     bigint not null references qa_pads (id) on delete cascade,
+    author     text not null default '',      -- name the guest gave (optional)
+    token_hash text not null,                 -- hash of the guest's device key: only they can edit their draft
+    body       text not null default '',
+    status     text not null default 'typing' check (status in ('typing', 'sent', 'removed')),
+    updated_at timestamptz not null default now(),
+    sent_at    timestamptz,
+    version    bigint not null default nextval('qa_version')
+);
+create index qa_entries_feed on qa_entries (pad_id, version);
+
 -- Poster maker: one branded poster per event, shared as /poster/<code>.
 create table event_posters (
     event_id   bigint primary key references events (id) on delete cascade,
@@ -144,5 +169,7 @@ alter table tickets     enable row level security;
 alter table checkin_log enable row level security;
 alter table rate_limits enable row level security;
 alter table event_posters enable row level security;
+alter table qa_pads       enable row level security;
+alter table qa_entries    enable row level security;
 alter table poster_visits enable row level security;
 alter table poster_makes  enable row level security;

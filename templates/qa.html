@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}{{ p.title }} – Ask a question{% endblock %}
+{% block plain %}
+<div class="qa-guest" id="qa" data-feed="{{ url_for('qa.feed', code=p.code) }}" data-type="{{ url_for('qa.type_question', code=p.code) }}">
+  <header class="poster-intro">
+    <p class="eyebrow">{{ p.event_name }}</p>
+    <h1>{{ p.title }}</h1>
+    <p class="muted">Open until {{ p.closes_at|eat('%I:%M %p, %d %b') }} (EAT)</p>
+  </header>
+
+  <form class="card" id="qa-form" autocomplete="off">
+    <label>Your name <span class="muted">(optional)</span>
+      <input id="qa-name" maxlength="32" autocomplete="name" placeholder="e.g. Jane Wanjiku">
+    </label>
+    <p class="field-error" id="qa-name-error" hidden>Please use letters only – no numbers, links or symbols.</p>
+    <label>Your question
+      <textarea id="qa-text" rows="3" maxlength="300" required placeholder="Type your question…"></textarea>
+    </label>
+    <p class="hint qa-hint"><span>Everyone can see your question as you type it.</span><span id="qa-chars">0/300</span></p>
+    <p class="field-error" id="qa-error" hidden></p>
+    <button class="btn btn-primary btn-lg btn-block">{{ icon('send') }}Send question</button>
+  </form>
+
+  <section class="card qa-board">
+    <h2>Questions <span class="qa-count" id="qa-count">0</span></h2>
+    <ul class="qa-list" id="qa-typing" aria-label="Being typed now"></ul>
+    <ul class="qa-list" id="qa-list" aria-live="polite"></ul>
+    <p class="muted center qa-empty" id="qa-empty">No questions yet. Be the first to ask!</p>
+  </section>
+</div>
+<script src="{{ asset('/qa.js') }}" defer></script>
+{% endblock %}

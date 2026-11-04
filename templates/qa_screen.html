@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}{{ pad.title }} – Live Q&amp;A{% endblock %}
+{% block plain %}
+<div class="qa-screen" id="qa" data-feed="{{ url_for('qa.feed', code=pad.code) }}"
+     data-remove="{{ url_for('admin.qa_remove', pad_id=pad.id, entry_id=0) }}" data-csrf="{{ csrf_token() }}">
+  <aside class="card qa-join">
+    <p class="eyebrow">{{ pad.event_name }}</p>
+    <h1>{{ pad.title }}</h1>
+    <img class="qa-qr" src="{{ qr_svg }}" alt="QR code that opens the question pad">
+    <p class="qa-scan">Scan to ask a question</p>
+    <p class="qa-link">{{ link.split('://')[-1] }}</p>
+    <p class="muted qa-when">{% if pad.is_open %}Open until {{ pad.closes_at|eat('%I:%M %p, %d %b') }}{% else %}Open {{ pad.opens_at|eat }} – {{ pad.closes_at|eat }}{% endif %}</p>
+    <div class="qa-tools no-print">
+      <button class="btn btn-sm" type="button" data-copy="{{ link }}">{{ icon('file-text') }}<span>Copy link</span></button>
+      <a class="btn btn-sm" href="{{ qr_png }}" download="QA-{{ pad.code }}.png">{{ icon('download') }}QR image</a>
+      <button class="btn btn-sm" type="button" data-fullscreen>{{ icon('maximize') }}Full screen</button>
+    </div>
+  </aside>
+  <section class="card qa-board">
+    <h2>Questions <span class="qa-count" id="qa-count">0</span></h2>
+    <ul class="qa-list" id="qa-typing" aria-label="Being typed now"></ul>
+    <ul class="qa-list" id="qa-list" aria-live="polite"></ul>
+    <p class="muted center qa-empty" id="qa-empty">No questions yet. Scan the code to ask the first one.</p>
+    <p class="field-error" id="qa-error" hidden></p>
+  </section>
+</div>
+<script src="{{ asset('/qa.js') }}" defer></script>
+{% endblock %}

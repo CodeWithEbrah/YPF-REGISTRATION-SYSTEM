@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% set active = 'qa' %}
+{% block title %}Live Q&amp;A – YPF Events{% endblock %}
+{% block heading %}Live Q&amp;A{% endblock %}
+{% block sub %}A live question pad for an event: guests scan the QR code and everyone sees questions as they are typed.{% endblock %}
+{% block body %}
+{% if not events %}
+<div class="card empty-state">
+  <p>There are no events yet. <a href="{{ url_for('admin.events') }}">Create the event first</a>, then come back to add its Q&amp;A pad.</p>
+</div>
+{% else %}
+<section class="card">
+  <div class="card-head"><h2>Q&amp;A pads</h2></div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Pad</th><th>Open (EAT)</th><th>Status</th><th>Questions</th><th class="right"></th></tr></thead>
+    <tbody>
+    {% for q in pads %}
+    <tr>
+      <td><b>{{ q.title }}</b><small>{{ q.event_name }}</small></td>
+      <td class="nowrap">{{ q.opens_at|eat }}<small>until {{ q.closes_at|eat }}</small></td>
+      <td>{% if q.state == 'open' %}<span class="pill pill-checked_in">Open now</span>
+          {% elif q.state == 'scheduled' %}<span class="pill pill-link_sent">Scheduled</span>
+          {% else %}<span class="pill pill-error">Closed</span>{% endif %}</td>
+      <td>{{ q.questions }}</td>
+      <td class="right nowrap">
+        <a class="btn btn-sm btn-primary" href="{{ url_for('admin.qa_screen', pad_id=q.id) }}" target="_blank" rel="noopener">{{ icon('maximize') }}Open pad</a>
+        <button class="btn btn-sm" type="button" data-copy="{{ base }}/qa/{{ q.code }}">{{ icon('file-text') }}<span>Copy link</span></button>
+        <a class="btn btn-sm" href="{{ url_for('admin.qa_pads', edit=q.id) }}#pad-form">Edit</a>
+        <form method="post">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="pad_id" value="{{ q.id }}">
+          <button class="btn btn-sm btn-danger" name="action" value="delete"
+                  data-confirm="Delete '{{ q.title }}' and all its questions? This cannot be undone.">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted center">No Q&amp;A pads yet. Create one below.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{% set q = editing %}
+<section class="card narrow-card" id="pad-form">
+  <div class="card-head">
+    <h2>{{ 'Edit Q&A pad' if q else 'New Q&A pad' }}</h2>
+    {% if q %}<a class="link-more" href="{{ url_for('admin.qa_pads') }}">Cancel</a>{% endif %}
+  </div>
+  {#- A new pad opens in a new tab, ready for the big screen; this page then refreshes to list it. -#}
+  <form method="post" {% if not q %}target="_blank" data-refresh-after-submit{% endif %}>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if q %}<input type="hidden" name="pad_id" value="{{ q.id }}">{% endif %}
+    <label>Event
+      <select name="event_id" required>
+        {% for e in events %}
+        <option value="{{ e.id }}" {{ 'selected' if (q and q.event_id == e.id) or (not q and e.active) }}>
+          {{ e.name }} – {{ e.date.strftime('%d %b %Y') }}{{ ' · ' ~ e.venue if e.venue }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Title <input name="title" maxlength="100" value="{{ q.title if q else '' }}" placeholder="e.g. Questions for Kelly Inspiration"></label>
+    <p class="hint">Shown at the top of the pad. Leave empty to use the event name.</p>
+    {% set local = '%Y-%m-%dT%H:%M' %}
+    <div class="form-row">
+      <label>Opens (EAT) <input name="opens_at" type="datetime-local" value="{{ (q.opens_at if q else defaults.opens_at)|eat(local) }}" required></label>
+      <label>Closes (EAT) <input name="closes_at" type="datetime-local" value="{{ (q.closes_at if q else defaults.closes_at)|eat(local) }}" required></label>
+    </div>
+    <p class="hint">Guests can only open the pad and type between these times. Your screen keeps showing the questions afterwards.</p>
+    {% if q %}
+    <button class="btn btn-primary btn-block" name="action" value="update">{{ icon('check') }}Save changes</button>
+    {% else %}
+    <button class="btn btn-primary btn-block" name="action" value="create">{{ icon('plus') }}Create pad and open it</button>
+    {% endif %}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

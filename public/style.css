@@ -491,6 +491,37 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .poster-empty { display: grid; place-items: center; aspect-ratio: 3 / 4; margin: 0; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--tint-2); }
 .poster-caption-label { margin-top: 18px; }
 
+/* ---------- Live Q&A: guest page (/qa/<code>) and the admin's big screen ---------- */
+.plain-main:has(.qa-screen) { max-width: 1500px; }
+.qa-hint { display: flex; justify-content: space-between; gap: 10px; }
+.qa-board h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.qa-count { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 13px; background: var(--tint); color: var(--green-dark); font-size: .85rem; }
+.qa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.qa-list:not(:empty) + .qa-list:not(:empty) { margin-top: 10px; }
+.qa-item { position: relative; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; background: #fff; animation: qa-in .25s ease; }
+.qa-item p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
+.qa-item.typing { border-left-color: var(--lime); border-style: dashed; background: var(--tint-2); }
+.qa-item.typing p { color: var(--muted); font-weight: 500; }
+@keyframes qa-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .qa-item { animation: none; } }
+.qa-empty { margin: 18px 0 4px; }
+.qa-remove { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.qa-remove:hover { background: var(--red-tint); color: var(--red); }
+.qa-screen .qa-item { padding-right: 46px; }
+.qa-screen { display: grid; gap: 20px; align-items: start; }
+.qa-join { text-align: center; }
+.qa-join h1 { font-size: clamp(1.3rem, 2.4vw, 2rem); font-weight: 800; margin-bottom: 14px; }
+.qa-qr { display: block; width: 100%; max-width: 340px; margin: 0 auto; image-rendering: pixelated; }
+.qa-scan { margin: 12px 0 2px; font-size: 1.35rem; font-weight: 800; color: var(--green-dark); }
+.qa-link { margin: 0 0 6px; font-weight: 600; overflow-wrap: anywhere; }
+.qa-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+@media (min-width: 1000px) {
+  .qa-screen { grid-template-columns: 380px minmax(0, 1fr); }
+  .qa-join { position: sticky; top: 20px; }
+  .qa-screen .qa-item p { font-size: 1.35rem; }
+  .qa-screen .qa-board h2 { font-size: 1.5rem; }
+}
+
 /* ---------- Printable list ---------- */
 .print-actions { margin-bottom: 14px; }
 .print-head { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; margin-bottom: 18px; }

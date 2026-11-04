@@ -48,6 +48,24 @@ def clean_poster_name(value):
     return value if len(value) <= 32 and POSTER_NAME_RE.fullmatch(value) else None
 
 
+QUESTION_MAX = 300
+# Web addresses in any common form: these never appear on the big screen.
+LINK_RE = re.compile(r"https?:|www\.|\b[\w-]+\.(?:com|net|org|info|io|co|ke|me|ly|app|link|site|xyz|biz|online|top|gl|be|tk)\b",
+                     re.IGNORECASE)
+
+
+def clean_question(value):
+    """Tidy a Q&A question. Returns (text, problem): control characters removed, at most two line breaks in a row."""
+    text = "".join(ch for ch in unicodedata.normalize("NFC", value or "")
+                   if ch == "\n" or unicodedata.category(ch)[0] != "C")
+    text = re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+", " ", text)).strip()
+    if len(text) > QUESTION_MAX:
+        return None, f"Please keep your question under {QUESTION_MAX} characters."
+    if LINK_RE.search(text):
+        return None, "Links are not allowed. Please type your question only."
+    return text, None
+
+
 def image_type(data):
     """The mime type of a JPG or PNG judged by its first bytes (not the file name), or None for anything else."""
     if data.startswith(b"\xff\xd8\xff"):

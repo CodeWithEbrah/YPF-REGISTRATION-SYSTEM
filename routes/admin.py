@@ -8,6 +8,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 import psycopg
+import segno
 from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
 
@@ -562,6 +563,72 @@ def save_poster(event_id):
         return back
     flash("Poster saved. Share the link below – guests can make their poster straight away.", "success")
     return back
+
+
+@bp.route("/qa", methods=["GET", "POST"])
+@login_required("admin")
+def qa_pads():
+    """Create live Q&A pads for an event, each open only between the times the admin sets."""
+    if request.method == "POST":
+        action, pad_id = request.form.get("action"), request.form.get("pad_id")
+        if action == "delete":
+            run("delete from qa_pads where id = %s", (pad_id,))
+            flash("Q&A pad deleted.", "success")
+            return redirect(url_for("admin.qa_pads"))
+        title = " ".join(request.form.get("title", "").split())[:100]
+        try:
+            opens, closes = (datetime.fromisoformat(request.form[k]).replace(tzinfo=EAT) for k in ("opens_at", "closes_at"))
+        except (KeyError, ValueError):
+            opens = closes = None
+        event = one("select id, name from events where id = %s", (request.form.get("event_id"),))
+        if not event or not opens or not closes or closes <= opens:
+            flash("Please choose the event and set a closing time after the opening time.", "error")
+            return redirect(url_for("admin.qa_pads", edit=pad_id))
+        values = (event["id"], title or f"Questions – {event['name']}", opens, closes)
+        if action == "update":
+            run("update qa_pads set event_id = %s, title = %s, opens_at = %s, closes_at = %s where id = %s",
+                values + (pad_id,))
+            flash("Q&A pad saved.", "success")
+            return redirect(url_for("admin.qa_pads"))
+        pad = one("""insert into qa_pads (event_id, title, opens_at, closes_at, code)
+                     values (%s, %s, %s, %s, %s) returning id""", values + (secrets.token_urlsafe(9),))
+        return redirect(url_for("admin.qa_screen", pad_id=pad["id"]))  # the form opens this in a new tab
+
+    events = all_rows("select id, name, date, venue, active from events order by date desc")
+    pads = all_rows(
+        """select q.*, e.name as event_name,
+                  case when now() < q.opens_at then 'scheduled' when now() > q.closes_at then 'closed' else 'open' end as state,
+                  (select count(*) from qa_entries x where x.pad_id = q.id and x.status = 'sent') as questions
+             from qa_pads q join events e on e.id = q.event_id order by q.opens_at desc"""
+    )
+    editing = next((q for q in pads if str(q["id"]) == request.args.get("edit")), None)
+    # New pads: open now until the end of the active (or newest) event's day.
+    event = next((e for e in events if e["active"]), events[0] if events else None)
+    now = datetime.now(EAT).replace(second=0, microsecond=0)
+    closes = datetime.combine(event["date"], datetime.min.time(), EAT).replace(hour=23) if event else now
+    defaults = {"opens_at": now, "closes_at": closes if closes > now else now + timedelta(hours=3)}
+    return render_template("qa_pads.html", events=events, pads=pads, editing=editing, defaults=defaults,
+                           base=os.environ["BASE_URL"].rstrip("/"))
+
+
+@bp.route("/qa/<int:pad_id>/screen")
+@login_required("admin")
+def qa_screen(pad_id):
+    """The big-screen view: QR code to join, and the questions appearing live."""
+    pad = one("""select q.*, e.name as event_name, now() between q.opens_at and q.closes_at as is_open
+                   from qa_pads q join events e on e.id = q.event_id where q.id = %s""", (pad_id,)) or abort(404)
+    link = f"{os.environ['BASE_URL'].rstrip('/')}/qa/{pad['code']}"
+    qr = segno.make(link, error="m")
+    return render_template("qa_screen.html", pad=pad, link=link,
+                           qr_svg=qr.svg_data_uri(scale=10, dark="#0f2a1b"), qr_png=qr.png_data_uri(scale=24, border=2))
+
+
+@bp.route("/qa/<int:pad_id>/remove/<int:entry_id>", methods=["POST"])
+@login_required("admin")
+def qa_remove(pad_id, entry_id):
+    run("""update qa_entries set status = 'removed', version = nextval('qa_version')
+            where id = %s and pad_id = %s""", (entry_id, pad_id))
+    return jsonify(ok=True)
 
 
 @bp.route("/users", methods=["GET", "POST"])

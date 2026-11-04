@@ -16,6 +16,7 @@ from db import close_db, run
 from helpers import EAT, eat, load_env_file, mask_phone, message
 from routes.admin import bp as admin_bp
 from routes.gate import bp as gate_bp
+from routes.qa import bp as qa_bp
 from routes.register import bp as register_bp
 
 load_env_file()  # local development only; on Vercel the variables come from the project settings
@@ -86,6 +87,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(register_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(gate_bp)
+app.register_blueprint(qa_bp)
 
 
 @app.route("/")

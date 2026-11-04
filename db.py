@@ -69,6 +69,16 @@ def is_blocked(key, limit=20):
     return row is not None and row["hits"] >= limit
 
 
+def over_limit(key, limit):
+    """Count one use of key and say whether it went over limit in this window (one query: for busy endpoints)."""
+    row = one(
+        f"""insert into rate_limits (key, window_start, hits) values (%s, {WINDOW}, 1)
+            on conflict (key, window_start) do update set hits = rate_limits.hits + 1 returning hits""",
+        (key,),
+    )
+    return row["hits"] > limit
+
+
 def add_failure(key):
     run(
         f"""insert into rate_limits (key, window_start, hits) values (%s, {WINDOW}, 1)
