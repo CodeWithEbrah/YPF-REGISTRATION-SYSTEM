@@ -1,4 +1,6 @@
-"""The public guest registration page: /register/<token>."""
+"""The public guest pages: registration (/register/<token>) and the poster maker (/poster)."""
+import os
+
 import psycopg
 from flask import Blueprint, render_template, request
 
@@ -59,7 +61,26 @@ def register(token):
 @bp.route("/poster")
 def poster():
     """Public page where anyone makes their own "I'll be attending" poster. All drawing happens in the browser."""
+    run("""insert into poster_visits (visitor) values (%s)
+           on conflict (visitor) do update set opens = poster_visits.opens + 1, last_at = now()""", (poster_visitor(),))
     return render_template("poster.html")
+
+
+@bp.route("/poster/made", methods=["POST"])
+def poster_made():
+    """Sent by the page when someone downloads or shares a poster, so admins can see who made one."""
+    key = "poster:" + client_ip()
+    name = " ".join(request.form.get("name", "").split())[:32]
+    if is_blocked(key, limit=30) or not name:
+        return "", 204  # nothing useful to tell the page either way
+    add_failure(key)  # counts posts per network, not real failures
+    run("insert into poster_makes (visitor, name) values (%s, %s) on conflict do nothing", (poster_visitor(), name))
+    return "", 204
+
+
+def poster_visitor():
+    """Tells visitors apart without storing their network address: a salted hash of address + browser."""
+    return hash_token(os.environ["TOKEN_SECRET"] + client_ip() + request.headers.get("User-Agent", ""))
 
 
 def check_guest_form():

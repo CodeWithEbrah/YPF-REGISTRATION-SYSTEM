@@ -146,8 +146,21 @@ const actions = {
   linkedin: () => openSite(`https://www.linkedin.com/sharing/share-offsite/?url=${pageUrl}`, "LinkedIn"),
   copy: () => copyCaption().then((ok) => say(ok ? "Caption copied." : "Could not copy – select the caption and copy it yourself.")),
 };
+// Tell YPF the name on each poster that gets downloaded or shared (once per name). The photo is never sent.
+const reported = new Set();
+function report() {
+  const name = nameInput.value.trim();
+  if (reported.has(name.toLowerCase())) return;
+  reported.add(name.toLowerCase());
+  const form = new FormData(); form.append("name", name);
+  navigator.sendBeacon("/poster/made", form);
+}
+
 document.querySelectorAll("[data-poster-action]").forEach((b) =>
-  b.addEventListener("click", () => { if (b.dataset.posterAction === "copy" || file) actions[b.dataset.posterAction](); }));
+  b.addEventListener("click", () => {
+    if (b.dataset.posterAction === "copy") return actions.copy();
+    if (file) { actions[b.dataset.posterAction](); report(); }
+  }));
 
 photoInput.addEventListener("change", () => {
   const chosen = photoInput.files[0];

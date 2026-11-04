@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set active = 'poster' %}
+{% block title %}Poster maker – YPF Events{% endblock %}
+{% block heading %}Poster maker{% endblock %}
+{% block sub %}Who opened the poster link and the names on posters that were downloaded or shared, newest first.{% endblock %}
+{% block body %}
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('users') }}</span>
+    <div><p class="stat-label">People who opened the link</p><p class="stat-value">{{ stats.people }}</p>
+      <p class="stat-sub">{{ stats.opens }} opens in total</p></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('download') }}</span>
+    <div><p class="stat-label">Posters made</p><p class="stat-value">{{ stats.made }}</p>
+      <p class="stat-sub">downloaded or shared</p></div>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Names on posters</h2>
+    <a class="link-more" href="{{ poster_url }}" target="_blank" rel="noopener">{{ poster_url }}</a>
+  </div>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Name</th><th>Made (EAT)</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr><td><b>{{ r.name }}</b></td><td class="nowrap">{{ r.made_at|eat }}</td></tr>
+    {% else %}
+    <tr><td colspan="2" class="muted center">No posters made yet. Share the link above to get started.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

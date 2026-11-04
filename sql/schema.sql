@@ -105,6 +105,21 @@ create table rate_limits (
     primary key (key, window_start)
 );
 
+-- Poster maker (/poster): one row per visitor (hash of address + browser), one per name put on a poster.
+create table poster_visits (
+    visitor  text primary key,
+    first_at timestamptz not null default now(),
+    last_at  timestamptz not null default now(),
+    opens    integer not null default 1
+);
+create table poster_makes (
+    id       bigint generated always as identity primary key,
+    visitor  text not null,
+    name     text not null,
+    made_at  timestamptz not null default now()
+);
+create unique index poster_makes_once on poster_makes (visitor, lower(name));
+
 -- The app connects with the database password, so Supabase's public API should not see these tables.
 alter table users       enable row level security;
 alter table events      enable row level security;
@@ -113,3 +128,5 @@ alter table attendees   enable row level security;
 alter table tickets     enable row level security;
 alter table checkin_log enable row level security;
 alter table rate_limits enable row level security;
+alter table poster_visits enable row level security;
+alter table poster_makes  enable row level security;

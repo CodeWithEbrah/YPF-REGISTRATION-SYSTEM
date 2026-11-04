@@ -2,6 +2,7 @@
 contacts import, events, staff accounts and reports."""
 import csv
 import io
+import os
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -502,6 +503,16 @@ def audit():
         (event["id"],),
     )
     return render_template("audit.html", event=event, rows=rows)
+
+
+@bp.route("/poster")
+@login_required("admin")
+def poster_stats():
+    stats = one("""select count(*) as people, coalesce(sum(opens), 0) as opens,
+                          (select count(*) from poster_makes) as made from poster_visits""")
+    rows = all_rows("select name, made_at from poster_makes order by made_at desc limit 2000")
+    return render_template("poster_stats.html", stats=stats, rows=rows,
+                           poster_url=os.environ["BASE_URL"].rstrip("/") + "/poster")
 
 
 @bp.route("/users", methods=["GET", "POST"])
