@@ -1,14 +1,16 @@
 // Live Q&A pad: the guests' page (/qa/<code>) and the admin's big screen.
-// Checks for changes every 1.5 s. A guest's question is saved while they type, so everyone sees it being written.
+// Checks for changes every 1.5 s (3 s when nothing has happened for a while). A guest's question is saved while
+// they type, at most twice a second, so everyone sees it being written.
 
 const root = document.getElementById("qa");
 const list = document.getElementById("qa-list");
 const typingList = document.getElementById("qa-typing");
 const errorLine = document.getElementById("qa-error");
 const removeUrl = root.dataset.remove;  // only on the admin screen
-const POLL_MS = 1500, HIDDEN_POLL_MS = 6000, DRAFT_SECONDS = 30;
+const POLL_MS = 1500, QUIET_POLL_MS = 3000, QUIET_AFTER_MS = 20000, HIDDEN_POLL_MS = 6000, DRAFT_SECONDS = 30;
+const SAVE_EVERY_MS = 500;
 const entries = new Map();
-let version = 0, clockOffset = 0, myDraft = null, stopped = false;
+let version = 0, clockOffset = 0, myDraft = null, stopped = false, lastChange = Date.now();
 
 function say(text) { if (errorLine) { errorLine.textContent = text; errorLine.hidden = !text; } }
 
@@ -68,10 +70,12 @@ async function poll() {
     if (!data.open && !removeUrl) return closed();
     clockOffset = data.now - Date.now() / 1000;
     for (const e of data.entries) e.status === "removed" ? entries.delete(e.id) : entries.set(e.id, e);
+    if (data.entries.length) lastChange = Date.now();
     version = data.version;
     render();
   } catch { /* offline for a moment: try again on the next round */ }
-  if (!stopped) setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : POLL_MS);
+  const quiet = Date.now() - lastChange > QUIET_AFTER_MS;
+  if (!stopped) setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : quiet ? QUIET_POLL_MS : POLL_MS);
 }
 
 function closed() {
@@ -98,32 +102,41 @@ if (form) {
   // A random key for this phone, so only it can change its own draft.
   let token = store("qa-token");
   if (!token) token = store("qa-token", [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join(""));
-  let queue = Promise.resolve(), timer;
+  let queue = Promise.resolve(), timer = null, draftWaiting = false;
 
-  // Saves run one after another, each using the latest draft id.
+  // Saves run one after another, each sending the latest text and draft id. On a slow connection they never pile up:
+  // while one draft save is already waiting, more typing just updates what that save will send.
   function save(send) {
+    if (!send && draftWaiting) return queue;
+    draftWaiting = !send;
     queue = queue.then(async () => {
+      if (!send) draftWaiting = false;
+      const text = textInput.value;
       const body = new FormData();
       body.append("token", token); body.append("id", myDraft ?? "");
-      body.append("text", textInput.value); body.append("send", send ? "1" : "0");
+      body.append("text", text); body.append("send", send ? "1" : "0");
       try {
         const response = await fetch(root.dataset.type, { method: "POST", body });
         const data = await response.json();
         if (data.error) return say(data.error);
         say("");
         myDraft = data.id;
-        if (send && data.status === "sent") { textInput.value = ""; updateChars(); }
+        if (send && data.status === "sent" && textInput.value === text) { textInput.value = ""; updateChars(); }
       } catch { say("Connection problem – check your internet and try again."); }
     });
     return queue;
   }
 
   const updateChars = () => (document.getElementById("qa-chars").textContent = `${textInput.value.length}/300`);
-  textInput.addEventListener("input", () => { updateChars(); clearTimeout(timer); timer = setTimeout(() => save(false), 300); });
+  // While typing, save at most every half second (others see the text flow, not jump after a pause).
+  textInput.addEventListener("input", () => {
+    updateChars();
+    timer ??= setTimeout(() => { timer = null; save(false); }, SAVE_EVERY_MS);
+  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!textInput.value.trim()) return;
-    clearTimeout(timer);
+    clearTimeout(timer); timer = null;
     save(true);
   });
 }

@@ -498,9 +498,9 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .qa-count { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 13px; background: var(--tint); color: var(--green-dark); font-size: .85rem; }
 .qa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .qa-list:not(:empty) + .qa-list:not(:empty) { margin-top: 10px; }
-.qa-item { position: relative; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px; background: #fff; animation: qa-in .25s ease; }
+.qa-item { position: relative; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; animation: qa-in .25s ease; }
 .qa-item p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
-.qa-item.typing { border-left-color: var(--lime); border-style: dashed; background: var(--tint-2); }
+.qa-item.typing { border-style: dashed; background: var(--tint-2); }
 .qa-item.typing p { color: var(--muted); font-weight: 500; }
 @keyframes qa-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .qa-item { animation: none; } }

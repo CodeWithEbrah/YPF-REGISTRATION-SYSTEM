@@ -69,14 +69,15 @@ def is_blocked(key, limit=20):
     return row is not None and row["hits"] >= limit
 
 
-def over_limit(key, limit):
-    """Count one use of key and say whether it went over limit in this window (one query: for busy endpoints)."""
-    row = one(
-        f"""insert into rate_limits (key, window_start, hits) values (%s, {WINDOW}, 1)
-            on conflict (key, window_start) do update set hits = rate_limits.hits + 1 returning hits""",
-        (key,),
+def over_limit(limits):
+    """Count one use of each key in {key: limit}; True if any went over in this window. One query for busy endpoints."""
+    rows = all_rows(
+        f"""insert into rate_limits (key, window_start, hits)
+            select k, {WINDOW}, 1 from unnest(%s::text[]) k
+            on conflict (key, window_start) do update set hits = rate_limits.hits + 1 returning key, hits""",
+        (sorted(limits),),  # same order every time, so two requests never wait on each other's rows
     )
-    return row["hits"] > limit
+    return any(r["hits"] > limits[r["key"]] for r in rows)
 
 
 def add_failure(key):

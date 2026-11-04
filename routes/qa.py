@@ -3,9 +3,7 @@
 Pages check for changes every second or two (Vercel can't keep live connections open), and each guest's
 question is saved while they type, so everyone sees it appear as it is written.
 """
-import time
-
-from flask import Blueprint, abort, jsonify, render_template, request, session
+from flask import Blueprint, abort, current_app, jsonify, render_template, request, session
 
 from auth import client_ip
 from db import all_rows, one, over_limit
@@ -34,55 +32,69 @@ def pad(code):
 @bp.route("/qa/<code>/feed")
 def feed(code):
     """Questions changed since version `since`. Guests get nothing once the pad closes; the admin's screen still does."""
-    p = find_pad(code)
-    if not p["is_open"] and session.get("role") != "admin":
-        return jsonify(open=False, entries=[], version=0, now=time.time())
     since = request.args.get("since", default=0, type=int)
-    rows = all_rows(
-        """select id, body, status, version,
-                  extract(epoch from updated_at)::float as updated, extract(epoch from sent_at)::float as sent
-             from qa_entries
-            where pad_id = %(pad)s and version > %(since)s
+    rows = all_rows(  # one query: the pad's state and the changes together
+        """with p as (select id, now() between opens_at and closes_at as is_open from qa_pads where code = %(code)s)
+           select p.is_open, extract(epoch from now())::float as now,
+                  e.id, e.body, e.status, e.version,
+                  extract(epoch from e.updated_at)::float as updated, extract(epoch from e.sent_at)::float as sent
+             from p left join qa_entries e
+               on e.pad_id = p.id and e.version > %(since)s
               -- the first load skips removed questions and abandoned drafts
-              and (%(since)s > 0 or status = 'sent' or (status = 'typing' and updated_at > now() - interval '30 seconds'))
-            order by version""",
-        {"pad": p["id"], "since": since},
+              and (%(since)s > 0 or e.status = 'sent' or (e.status = 'typing' and e.updated_at > now() - interval '30 seconds'))
+            order by e.version""",
+        {"code": code, "since": since},
     )
-    return jsonify(open=p["is_open"], now=time.time(), version=rows[-1]["version"] if rows else since, entries=rows)
+    if not rows:
+        abort(404)
+    is_open, now = rows[0]["is_open"], rows[0]["now"]
+    if not is_open and session.get("role") != "admin":
+        return jsonify(open=False, entries=[], version=0, now=now)
+    entries = [{k: r[k] for k in ENTRY_FIELDS} for r in rows if r["id"] is not None]
+    response = jsonify(open=is_open, now=now, version=entries[-1]["version"] if entries else since, entries=entries)
+    # Guests who are up to date all ask for the same address, so Vercel's CDN can answer them for a second without
+    # running this code: the cost stays about the same for 20 or 2,000 phones. Never for anyone logged in (their
+    # response carries their login cookie) and never once closed (guests and the admin then get different answers).
+    if is_open and current_app.config["SESSION_COOKIE_NAME"] not in request.cookies:
+        response.headers["Cache-Control"] = "public, max-age=0, s-maxage=1"
+    return response
+
+
+ENTRY_FIELDS = ("id", "body", "status", "version", "updated", "sent")
 
 
 @bp.route("/qa/<code>/type", methods=["POST"])
 def type_question(code):
     """Save the guest's question as they type (send=1 posts it). Only the device that started a draft can change it."""
-    p = find_pad(code)
-    if not p["is_open"]:
-        return jsonify(error="This Q&A has closed."), 403
     token = request.form.get("token", "")
     if not 20 <= len(token) <= 100:
         abort(400)
-    # Per device about one save a second; per network much more, as a whole hall may share the venue Wi-Fi.
-    if over_limit("qa:" + hash_token(token), 900) or over_limit("qa-ip:" + client_ip(), 20000):
-        return jsonify(error="You are typing very fast. Please wait a moment."), 429
     text, problem = clean_question(request.form.get("text"))
     if problem:
         return jsonify(error=problem), 400
+    # Per device about one save a second; per network much more, as a whole hall may share the venue Wi-Fi.
+    if over_limit({"qa:" + hash_token(token): 900, "qa-ip:" + client_ip(): 20000}):
+        return jsonify(error="You are typing very fast. Please wait a moment."), 429
     status = "removed" if not text else "sent" if request.form.get("send") == "1" else "typing"
+    values = {"code": code, "text": text, "status": status, "token": hash_token(token), "id": request.form.get("id", type=int)}
 
-    entry_id = request.form.get("id", type=int)
-    if entry_id:
+    # Each save is one query that also checks the pad is open right now.
+    row = None
+    if values["id"]:
         row = one(
-            """update qa_entries set body = %s, status = %s, updated_at = now(),
-                      sent_at = case when %s = 'sent' then now() end, version = nextval('qa_version')
-                where id = %s and pad_id = %s and token_hash = %s and status = 'typing' returning id""",
-            (text, status, status, entry_id, p["id"], hash_token(token)),
-        )
-    elif text:
+            """update qa_entries e set body = %(text)s, status = %(status)s, updated_at = now(),
+                      sent_at = case when %(status)s = 'sent' then now() end, version = nextval('qa_version')
+                 from qa_pads q
+                where q.code = %(code)s and now() between q.opens_at and q.closes_at and e.pad_id = q.id
+                  and e.id = %(id)s and e.token_hash = %(token)s and e.status = 'typing'
+            returning e.id""", values)
+    if not row and text:  # a new question, or the old draft can no longer be changed (e.g. the admin removed it)
         row = one(
             """insert into qa_entries (pad_id, token_hash, body, status, sent_at)
-               values (%s, %s, %s, %s, case when %s = 'sent' then now() end) returning id""",
-            (p["id"], hash_token(token), text, status, status),
-        )
-    else:
-        row = None
+               select id, %(token)s, %(text)s, %(status)s, case when %(status)s = 'sent' then now() end
+                 from qa_pads where code = %(code)s and now() between opens_at and closes_at
+            returning id""", values)
+    if status == "sent" and not row:
+        return jsonify(error="Your question could not be sent – the Q&A may have closed. Please refresh the page."), 409
     # The page keeps the id only while it is still a draft; after sending (or if the admin removed it) it starts afresh.
     return jsonify(id=row["id"] if row and status == "typing" else None, status=status if row else None)
