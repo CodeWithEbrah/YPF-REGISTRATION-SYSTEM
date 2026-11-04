@@ -437,6 +437,48 @@ table.clickable tbody tr:hover .row-link b { color: var(--green-dark); text-deco
 .guest .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 560px) { .guest .actions, .guest .actions .btn { width: 100%; } }
 
+/* ---------- Personalised poster (/poster) ---------- */
+.plain-main:has(.poster-tool) { max-width: 1080px; }
+.poster-intro { text-align: center; max-width: 620px; margin: 0 auto 22px; }
+.poster-intro h1 { font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 800; margin-bottom: 8px; }
+.poster-grid { display: grid; gap: 20px; align-items: start; }
+@media (min-width: 900px) {
+  .poster-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .poster-preview { position: sticky; top: 20px; }
+}
+.poster-preview { margin: 0; }
+.poster-preview canvas { display: block; width: 100%; height: auto; border-radius: var(--radius); box-shadow: 0 10px 40px rgba(16, 40, 24, .18); background: var(--tint); }
+.poster-side .card { padding: 22px; }
+.poster-side h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.step-no { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--green); color: #fff; font-size: .85rem; }
+.photo-pick { position: relative; display: block; margin-top: 6px; }
+.photo-pick .btn { width: 100%; padding: 14px; border-style: dashed; border-width: 2px; color: var(--green-dark); background: var(--tint-2); }
+.photo-pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.photo-pick input:focus-visible + .btn, .photo-pick:focus-within .btn { border-color: var(--green); box-shadow: 0 0 0 4px rgba(63, 154, 43, .15); }
+.crop { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+.crop canvas { width: 120px; height: 120px; flex: none; border-radius: 50%; border: 3px solid var(--green); cursor: grab; touch-action: none; }
+.crop canvas:active { cursor: grabbing; }
+.crop .hint { margin: 0 0 6px; }
+input[type=range] { padding: 0 !important; border: 0 !important; box-shadow: none !important; accent-color: var(--green); }
+.poster-ready { margin: -4px 0 14px; }
+.share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.share-grid .btn { min-width: 0; white-space: normal; }
+.share-grid .btn-lg { grid-column: 1 / -1; }
+@media (min-width: 480px) { .share-grid .btn-lg { grid-column: auto; } .share-grid .share-native { grid-column: 1 / -1; } }
+.social { color: #fff; border: 0; }
+.social.wa { background: #25d366; } .social.fb { background: #1877f2; } .social.x { background: #111; } .social.li { background: #0a66c2; }
+.social:hover { filter: brightness(.92); }
+.social.wa:hover { background: #25d366; } .social.fb:hover { background: #1877f2; } .social.x:hover { background: #111; } .social.li:hover { background: #0a66c2; }
+.share-grid .btn:disabled { cursor: not-allowed; opacity: .45; }
+textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 12px 14px; resize: vertical;
+  font: inherit; font-weight: 500; font-size: .88rem; color: var(--text); background: #fff;
+  border: 1px solid #d5ddd2; border-radius: 10px;
+}
+textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(63, 154, 43, .15); }
+.poster-status { margin: 12px 0 0; font-weight: 600; color: var(--green-dark); font-size: .9rem; }
+.poster-status:empty { display: none; }
+
 /* ---------- Printable list ---------- */
 .print-actions { margin-bottom: 14px; }
 .print-head { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; margin-bottom: 18px; }

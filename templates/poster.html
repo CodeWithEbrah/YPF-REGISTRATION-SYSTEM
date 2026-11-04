@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{#- shortcut: one poster hard-coded for the 5 Dec 2026 dinner; move poster + caption onto the events table if every event gets one. -#}
+{% block title %}My poster – YPF Annual Dinner 2026{% endblock %}
+{% block plain %}
+<div class="poster-tool">
+  <header class="poster-intro">
+    <p class="eyebrow">Annual Dinner · 3rd Edition &amp; Magazine Launch</p>
+    <h1>Make your “I’ll be attending” poster</h1>
+    <p class="muted">Add your photo and name, then download or share it. Your photo stays on your phone – it is never uploaded.</p>
+  </header>
+
+  <div class="poster-grid">
+    <figure class="poster-preview">
+      <canvas id="poster" width="1140" height="1600" data-poster="/img/dinner-poster.jpg"
+              role="img" aria-label="Preview of your personalised poster"></canvas>
+    </figure>
+
+    <div class="poster-side">
+      <section class="card">
+        <h2><span class="step-no">1</span>Your details</h2>
+        <label>Your photo
+          <span class="photo-pick">
+            <span class="btn">{{ icon('upload') }}<span id="poster-photo-label">Choose photo</span></span>
+            <input id="poster-photo" type="file" accept="image/*">
+          </span>
+        </label>
+        <div class="crop" id="poster-crop" hidden>
+          <canvas id="poster-crop-view" width="360" height="360" aria-label="Drag to move your photo"></canvas>
+          <div class="grow">
+            <p class="hint">Drag the photo to centre your face.</p>
+            <label>Zoom
+              <input id="poster-zoom" type="range" min="1" max="3" step="0.01" value="1">
+            </label>
+          </div>
+        </div>
+        <label>Your name
+          <input id="poster-name" maxlength="32" autocomplete="name" placeholder="e.g. Jane Wanjiku">
+        </label>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-no">2</span>Download &amp; share</h2>
+        <p class="hint poster-ready" id="poster-ready">Add your photo and name to unlock download and sharing.</p>
+        <div class="share-grid">
+          <button class="btn btn-primary btn-lg" type="button" data-poster-action="jpg" disabled>{{ icon('download') }}Download JPG</button>
+          <button class="btn btn-lg" type="button" data-poster-action="png" disabled>{{ icon('download') }}Download PNG</button>
+          <button class="btn btn-lg share-native" type="button" data-poster-action="share" disabled hidden>{{ icon('send') }}Share poster…</button>
+          <button class="btn social wa" type="button" data-poster-action="whatsapp" disabled>WhatsApp</button>
+          <button class="btn social fb" type="button" data-poster-action="facebook" disabled>Facebook</button>
+          <button class="btn social x" type="button" data-poster-action="x" disabled>X (Twitter)</button>
+          <button class="btn social li" type="button" data-poster-action="linkedin" disabled>LinkedIn</button>
+        </div>
+
+        <label>Caption
+          <textarea id="poster-caption" rows="6">I’ll be attending the YPF Annual Dinner (3rd Edition) &amp; Magazine Launch 🎉
+
+📅 Saturday, 5th December 2026, from 5:00pm
+📍 Heron Hotel
+Theme: Reset · Reconnect · Reignite
+
+Make your own poster: {{ request.base_url }}
+#YPFAnnualDinner #YPFKenya</textarea>
+        </label>
+        <button class="btn btn-sm" type="button" data-poster-action="copy">{{ icon('file-text') }}Copy caption</button>
+        <p class="poster-status" id="poster-status" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="{{ asset('/poster.js') }}" defer></script>
+{% endblock %}

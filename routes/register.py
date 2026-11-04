@@ -56,6 +56,12 @@ def register(token):
     return render_template("register.html", ticket=ticket, form=form, errors=errors), (400 if errors else 200)
 
 
+@bp.route("/poster")
+def poster():
+    """Public page where anyone makes their own "I'll be attending" poster. All drawing happens in the browser."""
+    return render_template("poster.html")
+
+
 def check_guest_form():
     """Read and check name, phone and consent from the posted form. Returns (form, clean_phone, errors)."""
     form = {
