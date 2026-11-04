@@ -478,6 +478,18 @@ textarea {
 textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(63, 154, 43, .15); }
 .poster-status { margin: 12px 0 0; font-weight: 600; color: var(--green-dark); font-size: .9rem; }
 .poster-status:empty { display: none; }
+.poster-meta { justify-content: center; margin: 4px 0 10px; }
+/* Admin: Poster maker */
+.poster-pick { display: flex; gap: 10px; align-items: flex-end; }
+.poster-pick label { margin-bottom: 0; }
+.poster-pick + .event-meta { margin-bottom: 8px; }
+.poster-link { display: flex; flex-wrap: wrap; gap: 8px; }
+.poster-link input { flex: 1 1 260px; margin: 0 !important; font-size: .9rem; }
+.poster-editor { display: grid; gap: 20px; align-items: start; }
+@media (min-width: 900px) { .poster-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+#poster-edit { cursor: move; touch-action: none; }
+.poster-empty { display: grid; place-items: center; aspect-ratio: 3 / 4; margin: 0; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--tint-2); }
+.poster-caption-label { margin-top: 18px; }
 
 /* ---------- Printable list ---------- */
 .print-actions { margin-bottom: 14px; }

@@ -7,6 +7,7 @@ import io
 import os
 import re
 import secrets
+import unicodedata
 from zoneinfo import ZoneInfo
 
 import phonenumbers
@@ -34,6 +35,38 @@ def clean_phone(value):
     if not phonenumbers.is_valid_number(number):
         return None
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
+
+
+# A person's name for a poster: letters (any language) in words joined by a space, hyphen or apostrophe.
+# A full stop may only end a word (initials like "J. Kamau"), so "evil.com" and other links never match.
+POSTER_NAME_RE = re.compile(r"[^\W\d_]+\.?(?:[ '’-][^\W\d_]+\.?)*")
+
+
+def clean_poster_name(value):
+    """Tidy spaces and return the name, or None if it is not a plain name of at most 32 characters."""
+    value = " ".join(unicodedata.normalize("NFC", value or "").split())
+    return value if len(value) <= 32 and POSTER_NAME_RE.fullmatch(value) else None
+
+
+def image_type(data):
+    """The mime type of a JPG or PNG judged by its first bytes (not the file name), or None for anything else."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    return None
+
+
+def long_date(day):
+    """Saturday, 5th December 2026"""
+    suffix = "th" if 10 < day.day % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+    return f"{day:%A}, {day.day}{suffix} {day:%B %Y}"
+
+
+def poster_caption(event):
+    """The suggested post text for an event's poster when the admin has not written one."""
+    venue = f"\n📍 {event['venue']}" if event["venue"] else ""
+    return f"I’ll be attending {event['name']} 🎉\n\n📅 {long_date(event['date'])}{venue}"
 
 
 def make_token(ticket_id):

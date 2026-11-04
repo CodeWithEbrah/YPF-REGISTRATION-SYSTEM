@@ -3,6 +3,7 @@ contacts import, events, staff accounts and reports."""
 import csv
 import io
 import os
+import secrets
 import uuid
 from datetime import date, datetime, timedelta
 
@@ -13,8 +14,8 @@ from werkzeug.security import generate_password_hash
 from auth import login_required, safe_next
 from brevo import BrevoError, retry_failed_syncs, send_template, send_template_batch
 from db import all_rows, get_db, one, run
-from helpers import (EAT, clean_email, clean_phone, eat, hash_token, like_pattern, make_token, mask_phone, one_time_code,
-                     parse_members_file, registration_link)
+from helpers import (EAT, clean_email, clean_phone, eat, hash_token, image_type, like_pattern, long_date, make_token,
+                     mask_phone, one_time_code, parse_members_file, poster_caption, registration_link)
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -508,11 +509,59 @@ def audit():
 @bp.route("/poster")
 @login_required("admin")
 def poster_stats():
+    """Pick an event, give it a branded poster and share link, and see who used it."""
+    events = all_rows("""select e.id, e.name, e.date, e.venue, e.active, p.code is not null as has_poster
+                           from events e left join event_posters p on p.event_id = e.id order by e.date desc""")
+    if not events:
+        return render_template("poster_stats.html", events=[], event=None)
+    wanted = request.args.get("event")
+    event = (next((e for e in events if str(e["id"]) == wanted), None)
+             or next((e for e in events if e["active"]), None) or events[0])
+    poster = one("""select code, spot_x, spot_y, spot_r, caption, extract(epoch from updated_at)::bigint as version
+                      from event_posters where event_id = %s""", (event["id"],))
     stats = one("""select count(*) as people, coalesce(sum(opens), 0) as opens,
-                          (select count(*) from poster_makes) as made from poster_visits""")
-    rows = all_rows("select name, made_at from poster_makes order by made_at desc limit 2000")
-    return render_template("poster_stats.html", stats=stats, rows=rows,
-                           poster_url=os.environ["BASE_URL"].rstrip("/") + "/poster")
+                          (select count(*) from poster_makes where event_id = %(id)s) as made
+                     from poster_visits where event_id = %(id)s""", {"id": event["id"]})
+    rows = all_rows("select name, made_at from poster_makes where event_id = %s order by made_at desc limit 2000",
+                    (event["id"],))
+    link = f"{os.environ['BASE_URL'].rstrip('/')}/poster/{poster['code']}" if poster else None
+    return render_template("poster_stats.html", events=events, event=event, poster=poster, stats=stats, rows=rows,
+                           link=link, date=long_date(event["date"]),
+                           caption=poster["caption"] if poster and poster["caption"] else poster_caption(event))
+
+
+@bp.route("/poster/<int:event_id>", methods=["POST"])
+@login_required("admin")
+def save_poster(event_id):
+    one("select id from events where id = %s", (event_id,)) or abort(404)
+    back = redirect(url_for("admin.poster_stats", event=event_id))
+    try:
+        x, y, r = (float(request.form[k]) for k in ("x", "y", "r"))
+    except (KeyError, ValueError):
+        x = y = r = -1.0
+    if not (0 <= x <= 1 and 0 <= y <= 1 and 0.03 <= r <= 0.3):
+        flash("The photo position was not saved. Please refresh the page and try again.", "error")
+        return back
+    upload = request.files.get("image")
+    image = upload.read() if upload and upload.filename else None
+    mime = image_type(image) if image else None
+    if image and not mime:  # judged by the file's bytes, so a renamed or harmful file is refused
+        flash("Please upload the poster as a JPG or PNG picture.", "error")
+        return back
+    caption = request.form.get("caption", "").strip()[:1000]
+    if image:
+        run("""insert into event_posters (event_id, code, image, mime, spot_x, spot_y, spot_r, caption)
+               values (%s, %s, %s, %s, %s, %s, %s, %s)
+               on conflict (event_id) do update set image = excluded.image, mime = excluded.mime,
+                   spot_x = excluded.spot_x, spot_y = excluded.spot_y, spot_r = excluded.spot_r,
+                   caption = excluded.caption, updated_at = now()""",
+            (event_id, secrets.token_urlsafe(6), image, mime, x, y, r, caption))
+    elif not run("""update event_posters set spot_x = %s, spot_y = %s, spot_r = %s, caption = %s, updated_at = now()
+                     where event_id = %s""", (x, y, r, caption, event_id)):
+        flash("Please choose the poster picture first.", "error")
+        return back
+    flash("Poster saved. Share the link below – guests can make their poster straight away.", "success")
+    return back
 
 
 @bp.route("/users", methods=["GET", "POST"])

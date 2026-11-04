@@ -5,8 +5,33 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("TOKEN_SECRET", "test-secret")
 
-from helpers import (clean_email, clean_phone, hash_token, make_token, mask_phone, one_time_code,  # noqa: E402
-                     parse_members_file)
+from datetime import date  # noqa: E402
+
+from helpers import (clean_email, clean_phone, clean_poster_name, hash_token, image_type, long_date,  # noqa: E402
+                     make_token, mask_phone, one_time_code, parse_members_file)
+
+
+def test_poster_name_allows_real_names_only():
+    for good in ["Jane Wanjiku", "O'Brien", "Mary-Jane Achieng", "J. Kamau", "Zoë Müller", "Ng’ang’a"]:
+        assert clean_poster_name(good) == good
+    assert clean_poster_name("  Jane   Doe ") == "Jane Doe"
+    for bad in ["", "evil.com", "http://x.co", "www.site.org", "<script>", "Jane2", "a@b", "Jane  .", "x" * 33,
+                "javascript:alert(1)", "Jane_Doe", "Jane/../etc"]:
+        assert clean_poster_name(bad) is None, bad
+
+
+def test_image_type_checks_bytes_not_names():
+    assert image_type(b"\xff\xd8\xff\xe0rest") == "image/jpeg"
+    assert image_type(b"\x89PNG\r\n\x1a\nrest") == "image/png"
+    assert image_type(b"<svg onload=alert(1)>") is None
+    assert image_type(b"GIF89a") is None
+
+
+def test_long_date_has_ordinal_suffix():
+    assert long_date(date(2026, 12, 5)) == "Saturday, 5th December 2026"
+    assert long_date(date(2026, 12, 1)).endswith("1st December 2026")
+    assert long_date(date(2026, 12, 12)).endswith("12th December 2026")
+    assert long_date(date(2026, 12, 22)).endswith("22nd December 2026")
 
 
 def test_phone_kenyan_formats_become_plus_254():

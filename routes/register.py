@@ -2,12 +2,12 @@
 import os
 
 import psycopg
-from flask import Blueprint, render_template, request
+from flask import Blueprint, Response, abort, redirect, render_template, request, url_for
 
 from auth import client_ip
 from brevo import sync_attendee
 from db import add_failure, get_db, is_blocked, one, run
-from helpers import clean_phone, hash_token, message
+from helpers import clean_phone, clean_poster_name, hash_token, long_date, message, poster_caption
 
 bp = Blueprint("register", __name__)
 
@@ -59,28 +59,52 @@ def register(token):
 
 
 @bp.route("/poster")
-def poster():
+def latest_poster():
+    """The first poster link ever shared: now opens the active event's poster (or the newest one)."""
+    row = one("""select p.code from event_posters p join events e on e.id = p.event_id
+                  order by e.active desc, p.updated_at desc limit 1""") or abort(404)
+    return redirect(url_for("register.poster", code=row["code"]))
+
+
+@bp.route("/poster/<code>")
+def poster(code):
     """Public page where anyone makes their own "I'll be attending" poster. All drawing happens in the browser."""
-    run("""insert into poster_visits (visitor) values (%s)
-           on conflict (visitor) do update set opens = poster_visits.opens + 1, last_at = now()""", (poster_visitor(),))
-    return render_template("poster.html")
+    p = one("""select p.event_id, p.code, p.spot_x, p.spot_y, p.spot_r, p.caption,
+                      extract(epoch from p.updated_at)::bigint as version, e.name, e.date, e.venue
+                 from event_posters p join events e on e.id = p.event_id where p.code = %s""", (code,)) or abort(404)
+    run("""insert into poster_visits (visitor, event_id) values (%s, %s)
+           on conflict (visitor) do update set opens = poster_visits.opens + 1, last_at = now()""",
+        (poster_visitor(p["event_id"]), p["event_id"]))
+    caption = p["caption"] or poster_caption(p)
+    return render_template("poster.html", p=p, date=long_date(p["date"]),
+                           caption=f"{caption}\n\nMake your own poster: {request.base_url}")
 
 
-@bp.route("/poster/made", methods=["POST"])
-def poster_made():
+@bp.route("/poster/<code>/image")
+def poster_image(code):
+    row = one("select image, mime from event_posters where code = %s", (code,)) or abort(404)
+    # The address carries ?v=<last change>, so browsers and Vercel's CDN may keep it for good.
+    return Response(bytes(row["image"]), mimetype=row["mime"],
+                    headers={"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})
+
+
+@bp.route("/poster/<code>/made", methods=["POST"])
+def poster_made(code):
     """Sent by the page when someone downloads or shares a poster, so admins can see who made one."""
     key = "poster:" + client_ip()
-    name = " ".join(request.form.get("name", "").split())[:32]
+    name = clean_poster_name(request.form.get("name"))
     if is_blocked(key, limit=30) or not name:
         return "", 204  # nothing useful to tell the page either way
     add_failure(key)  # counts posts per network, not real failures
-    run("insert into poster_makes (visitor, name) values (%s, %s) on conflict do nothing", (poster_visitor(), name))
+    p = one("select event_id from event_posters where code = %s", (code,)) or abort(404)
+    run("insert into poster_makes (visitor, event_id, name) values (%s, %s, %s) on conflict do nothing",
+        (poster_visitor(p["event_id"]), p["event_id"], name))
     return "", 204
 
 
-def poster_visitor():
-    """Tells visitors apart without storing their network address: a salted hash of address + browser."""
-    return hash_token(os.environ["TOKEN_SECRET"] + client_ip() + request.headers.get("User-Agent", ""))
+def poster_visitor(event_id):
+    """Tells visitors apart without storing their network address: a salted hash of event + address + browser."""
+    return hash_token(f"{os.environ['TOKEN_SECRET']}{event_id}{client_ip()}{request.headers.get('User-Agent', '')}")
 
 
 def check_guest_form():

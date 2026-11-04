@@ -105,20 +105,35 @@ create table rate_limits (
     primary key (key, window_start)
 );
 
--- Poster maker (/poster): one row per visitor (hash of address + browser), one per name put on a poster.
+-- Poster maker: one branded poster per event, shared as /poster/<code>.
+create table event_posters (
+    event_id   bigint primary key references events (id) on delete cascade,
+    code       text not null unique,          -- the public link: /poster/<code>
+    image      bytea not null,
+    mime       text not null,
+    spot_x     real not null,                 -- photo circle centre, fraction of the poster width
+    spot_y     real not null,                 -- ... and of its height
+    spot_r     real not null,                 -- circle radius, fraction of the poster width
+    caption    text not null default '',      -- suggested post text; the link is added after it
+    updated_at timestamptz not null default now()
+);
+-- One row per visitor per poster (hash of poster + address + browser), one per name put on a poster.
 create table poster_visits (
     visitor  text primary key,
+    event_id bigint references events (id) on delete cascade,
     first_at timestamptz not null default now(),
     last_at  timestamptz not null default now(),
     opens    integer not null default 1
 );
 create table poster_makes (
     id       bigint generated always as identity primary key,
+    event_id bigint references events (id) on delete cascade,
     visitor  text not null,
     name     text not null,
     made_at  timestamptz not null default now()
 );
 create unique index poster_makes_once on poster_makes (visitor, lower(name));
+create index poster_makes_event on poster_makes (event_id, made_at);
 
 -- The app connects with the database password, so Supabase's public API should not see these tables.
 alter table users       enable row level security;
@@ -128,5 +143,6 @@ alter table attendees   enable row level security;
 alter table tickets     enable row level security;
 alter table checkin_log enable row level security;
 alter table rate_limits enable row level security;
+alter table event_posters enable row level security;
 alter table poster_visits enable row level security;
 alter table poster_makes  enable row level security;

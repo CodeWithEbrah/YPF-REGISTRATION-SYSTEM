@@ -1,18 +1,24 @@
 {% extends "base.html" %}
 {% set bare = true %}
-{#- shortcut: one poster hard-coded for the 5 Dec 2026 dinner; move poster + caption onto the events table if every event gets one. -#}
-{% block title %}My poster – YPF Annual Dinner 2026{% endblock %}
+{% block title %}My poster – {{ p.name }}{% endblock %}
 {% block plain %}
 <div class="poster-tool">
   <header class="poster-intro">
-    <p class="eyebrow">Annual Dinner · 3rd Edition &amp; Magazine Launch</p>
+    <p class="eyebrow">{{ p.name }}</p>
     <h1>Make your “I’ll be attending” poster</h1>
+    <div class="event-meta poster-meta">
+      <span>{{ icon('calendar') }}{{ date }}</span>
+      {% if p.venue %}<span>{{ icon('map-pin') }}{{ p.venue }}</span>{% endif %}
+    </div>
     <p class="muted">Add your photo and name, then download or share it. Your photo stays on your phone – it is never uploaded.</p>
   </header>
 
   <div class="poster-grid">
     <figure class="poster-preview">
-      <canvas id="poster" width="1140" height="1600" data-poster="/img/dinner-poster.jpg"
+      <canvas id="poster" width="1140" height="1600"
+              data-poster="{{ url_for('register.poster_image', code=p.code, v=p.version) }}"
+              data-made="{{ url_for('register.poster_made', code=p.code) }}" data-file="{{ p.name }}"
+              data-x="{{ p.spot_x }}" data-y="{{ p.spot_y }}" data-r="{{ p.spot_r }}"
               role="img" aria-label="Preview of your personalised poster"></canvas>
     </figure>
 
@@ -22,7 +28,7 @@
         <label>Your photo
           <span class="photo-pick">
             <span class="btn">{{ icon('upload') }}<span id="poster-photo-label">Choose photo</span></span>
-            <input id="poster-photo" type="file" accept="image/*">
+            <input id="poster-photo" type="file" accept="image/jpeg,image/png,image/webp">
           </span>
         </label>
         <div class="crop" id="poster-crop" hidden>
@@ -37,6 +43,7 @@
         <label>Your name
           <input id="poster-name" maxlength="32" autocomplete="name" placeholder="e.g. Jane Wanjiku">
         </label>
+        <p class="field-error" id="poster-name-error" hidden>Please use letters only – no numbers, links or symbols.</p>
       </section>
 
       <section class="card">
@@ -53,14 +60,7 @@
         </div>
 
         <label>Caption
-          <textarea id="poster-caption" rows="6">I’ll be attending the YPF Annual Dinner (3rd Edition) &amp; Magazine Launch 🎉
-
-📅 Saturday, 5th December 2026, from 5:00pm
-📍 Heron Hotel
-Theme: Reset · Reconnect · Reignite
-
-Make your own poster: {{ request.base_url }}
-#YPFAnnualDinner #YPFKenya</textarea>
+          <textarea id="poster-caption" rows="7">{{ caption }}</textarea>
         </label>
         <button class="btn btn-sm" type="button" data-poster-action="copy">{{ icon('file-text') }}Copy caption</button>
         <p class="poster-status" id="poster-status" role="status" aria-live="polite"></p>
@@ -68,5 +68,6 @@ Make your own poster: {{ request.base_url }}
     </div>
   </div>
 </div>
+<script src="{{ asset('/poster-draw.js') }}" defer></script>
 <script src="{{ asset('/poster.js') }}" defer></script>
 {% endblock %}

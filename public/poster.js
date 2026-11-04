@@ -5,96 +5,49 @@ const ctx = canvas.getContext("2d");
 const cropView = document.getElementById("poster-crop-view");
 const photoInput = document.getElementById("poster-photo");
 const nameInput = document.getElementById("poster-name");
+const nameError = document.getElementById("poster-name-error");
 const zoomInput = document.getElementById("poster-zoom");
 const caption = document.getElementById("poster-caption");
 const statusLine = document.getElementById("poster-status");
 const buttons = document.querySelectorAll("[data-poster-action]:not([data-poster-action=copy])");
+const spot = { x: +canvas.dataset.x, y: +canvas.dataset.y, r: +canvas.dataset.r };
 
-// Where things go, in pixels of the 1140 × 1600 poster (scaled if a bigger poster file is used).
-const BASE_WIDTH = 1140;
-const SPOT = { x: 895, y: 330, r: 168 };        // photo circle, over the photo at the top right
-const BADGE_Y = SPOT.y + SPOT.r + 6;            // "I'LL BE ATTENDING" ribbon, over the bottom of the circle
-const NAME_Y = BADGE_Y + 78, NAME_MAX_W = 440;  // name plate under the ribbon
-const FONT = '"Plus Jakarta Sans", system-ui, sans-serif';
-const GREEN = "#3f9a2b", GREEN_DEEP = "#0f2a1b", YELLOW = "#f6c21c";
+// Same rule as the server (helpers.POSTER_NAME_RE): words of letters joined by space, hyphen or apostrophe;
+// a full stop only after a word, so links like "evil.com" are refused.
+const NAME_RE = /^\p{L}+\.?(?:[ '’-]\p{L}+\.?)*$/u;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+const MAX_PHOTO_MB = 20;
 
 const poster = new Image();
-let photo = null, zoom = 1, pan = { x: 0, y: 0 };  // pan is in circle radii, so both canvases share it
+let photo = null, zoom = 1, pan = { x: 0, y: 0 };
 let file = null, fileTimer;
 
 function shareText() { return caption.value.trim(); }
-function safeName() { return nameInput.value.trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "guest"; }
-
-// Draw the photo (or an empty-person placeholder) cropped to a circle.
-function drawPhoto(c, x, y, r) {
-  c.save();
-  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
-  if (photo) {
-    const s = Math.max(2 * r / photo.width, 2 * r / photo.height) * zoom;
-    const w = photo.width * s, h = photo.height * s;
-    c.drawImage(photo, x - w / 2 + pan.x * r, y - h / 2 + pan.y * r, w, h);
-  } else {
-    c.fillStyle = "#eef6ea"; c.fillRect(x - r, y - r, 2 * r, 2 * r);
-    c.fillStyle = "#b9d3ad";
-    c.beginPath(); c.arc(x, y - r * .18, r * .34, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(x, y + r * .78, r * .66, r * .5, 0, 0, Math.PI * 2); c.fill();
-  }
-  c.restore();
-}
-
-// Keep the photo covering the whole circle however it is moved or zoomed.
-function clampPan() {
-  if (!photo) return;
-  const s = Math.max(2 / photo.width, 2 / photo.height) * zoom;
-  const maxX = (photo.width * s - 2) / 2, maxY = (photo.height * s - 2) / 2;
-  pan.x = Math.min(maxX, Math.max(-maxX, pan.x));
-  pan.y = Math.min(maxY, Math.max(-maxY, pan.y));
-}
-
-function pill(text, cy, size, fill, color, padX, maxW) {
-  ctx.font = `800 ${size}px ${FONT}`;
-  while (ctx.measureText(text).width > maxW - padX * 2 && size > 18) ctx.font = `800 ${--size}px ${FONT}`;
-  const w = ctx.measureText(text).width + padX * 2, h = size * 1.75;
-  ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, .28)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 5;
-  ctx.fillStyle = fill;
-  ctx.beginPath(); ctx.roundRect(SPOT.x - w / 2, cy - h / 2, w, h, h / 2); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(text, SPOT.x, cy + size * .05);
+function cleanName() {
+  const name = nameInput.value.normalize("NFC").trim().replace(/\s+/g, " ");
+  return name && name.length <= 32 && NAME_RE.test(name) ? name : null;
 }
 
 function draw() {
   if (!poster.naturalWidth) return;
-  canvas.width = poster.naturalWidth; canvas.height = poster.naturalHeight;
-  ctx.drawImage(poster, 0, 0);
-  const k = poster.naturalWidth / BASE_WIDTH;
-  ctx.save(); ctx.scale(k, k);
-  const { x, y, r } = SPOT;
-  ctx.save();  // green ring with a soft shadow, then a white ring, then the photo
-  ctx.shadowColor = "rgba(0, 0, 0, .35)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 8;
-  ctx.fillStyle = GREEN; ctx.beginPath(); ctx.arc(x, y, r + 16, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, r + 9, 0, Math.PI * 2); ctx.fill();
-  drawPhoto(ctx, x, y, r);
-  if ("letterSpacing" in ctx) ctx.letterSpacing = "2px";
-  pill("I’LL BE ATTENDING", BADGE_Y, 25, YELLOW, GREEN_DEEP, 30, 400);
-  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-  pill(nameInput.value.trim() || "Your Name", NAME_Y, 40, "#fff", nameInput.value.trim() ? GREEN_DEEP : "#9aa89f", 34, NAME_MAX_W);
-  ctx.restore();
+  const name = cleanName();
+  const typed = nameInput.value.trim();
+  nameError.hidden = !typed || !!name;
+  PosterDraw.draw(ctx, poster, spot, { photo, zoom, pan, name: name || "" });
 
   const cc = cropView.getContext("2d"), half = cropView.width / 2;
   cc.clearRect(0, 0, cropView.width, cropView.height);
-  drawPhoto(cc, half, half, half);
+  PosterDraw.drawPhoto(cc, half, half, half, photo, zoom, pan);
 
   // Build the JPG ahead of time: phones only allow sharing straight after a tap, with no waiting in between.
-  const ready = photo && nameInput.value.trim();
+  const ready = photo && name;
   file = null;
   buttons.forEach((b) => (b.disabled = true));
   document.getElementById("poster-ready").hidden = !!ready;
   clearTimeout(fileTimer);
   if (ready) fileTimer = setTimeout(() => canvas.toBlob((blob) => {
-    file = new File([blob], `YPF-Annual-Dinner-${safeName()}.jpg`, { type: "image/jpeg" });
+    const fileName = `${canvas.dataset.file}-${name}`.replace(/[^\p{L}\p{N}]+/gu, "-");
+    file = new File([blob], `${fileName}.jpg`, { type: "image/jpeg" });
     buttons.forEach((b) => (b.disabled = false));
   }, "image/jpeg", .92), 250);
 }
@@ -146,14 +99,15 @@ const actions = {
   linkedin: () => openSite(`https://www.linkedin.com/sharing/share-offsite/?url=${pageUrl}`, "LinkedIn"),
   copy: () => copyCaption().then((ok) => say(ok ? "Caption copied." : "Could not copy – select the caption and copy it yourself.")),
 };
+
 // Tell YPF the name on each poster that gets downloaded or shared (once per name). The photo is never sent.
 const reported = new Set();
 function report() {
-  const name = nameInput.value.trim();
-  if (reported.has(name.toLowerCase())) return;
+  const name = cleanName();
+  if (!name || reported.has(name.toLowerCase())) return;
   reported.add(name.toLowerCase());
   const form = new FormData(); form.append("name", name);
-  navigator.sendBeacon("/poster/made", form);
+  navigator.sendBeacon(canvas.dataset.made, form);
 }
 
 document.querySelectorAll("[data-poster-action]").forEach((b) =>
@@ -165,6 +119,9 @@ document.querySelectorAll("[data-poster-action]").forEach((b) =>
 photoInput.addEventListener("change", () => {
   const chosen = photoInput.files[0];
   if (!chosen) return;
+  // Only ordinary photos: no SVG or other files that can carry code. The photo is only ever drawn as pixels.
+  if (!PHOTO_TYPES.includes(chosen.type)) { photoInput.value = ""; return say("Please choose a photo (JPG, PNG or WebP)."); }
+  if (chosen.size > MAX_PHOTO_MB * 1024 * 1024) { photoInput.value = ""; return say(`That photo is too big. Please choose one under ${MAX_PHOTO_MB} MB.`); }
   // Read as a data: address – the page's security rules allow those for images.
   const reader = new FileReader();
   reader.onload = () => {
@@ -176,14 +133,14 @@ photoInput.addEventListener("change", () => {
       say("");
       draw();
     };
-    img.onerror = () => say("That photo could not be opened. Please choose a JPG or PNG picture.");
+    img.onerror = () => { photoInput.value = ""; say("That photo could not be opened. Please choose a JPG or PNG picture."); };
     img.src = reader.result;
   };
   reader.readAsDataURL(chosen);
 });
 
 nameInput.addEventListener("input", draw);
-zoomInput.addEventListener("input", () => { zoom = +zoomInput.value; clampPan(); draw(); });
+zoomInput.addEventListener("input", () => { zoom = +zoomInput.value; if (photo) PosterDraw.clampPan(photo, zoom, pan); draw(); });
 
 // Drag the small round preview to move the photo inside the circle.
 let drag = null;
@@ -193,10 +150,10 @@ cropView.addEventListener("pointermove", (e) => {
   const r = cropView.clientWidth / 2;
   pan.x += (e.clientX - drag.x) / r; pan.y += (e.clientY - drag.y) / r;
   drag = { x: e.clientX, y: e.clientY };
-  clampPan(); draw();
+  PosterDraw.clampPan(photo, zoom, pan); draw();
 });
 ["pointerup", "pointercancel"].forEach((t) => cropView.addEventListener(t, () => (drag = null)));
 
 if (navigator.canShare) document.querySelector(".share-native").hidden = false;
-poster.onload = () => document.fonts.load(`800 40px ${FONT}`).finally(draw);
+poster.onload = () => document.fonts.load('800 40px "Plus Jakarta Sans"').finally(draw);
 poster.src = canvas.dataset.poster;

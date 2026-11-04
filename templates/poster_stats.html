@@ -2,8 +2,42 @@
 {% set active = 'poster' %}
 {% block title %}Poster maker – YPF Events{% endblock %}
 {% block heading %}Poster maker{% endblock %}
-{% block sub %}Who opened the poster link and the names on posters that were downloaded or shared, newest first.{% endblock %}
+{% block sub %}Give an event a branded poster, share its link, and see who made their own.{% endblock %}
 {% block body %}
+{% if not event %}
+<div class="card empty-state">
+  <p>There are no events yet. <a href="{{ url_for('admin.events') }}">Create the event first</a>, then come back to add its poster.</p>
+</div>
+{% else %}
+<section class="card">
+  <form method="get" class="poster-pick">
+    <label class="grow">Event
+      <select name="event">
+        {% for e in events %}
+        <option value="{{ e.id }}" {{ 'selected' if e.id == event.id }}>{{ e.name }} – {{ e.date.strftime('%d %b %Y') }}{{ ' · poster ready' if e.has_poster }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn">Open</button>
+  </form>
+  <div class="event-meta">
+    <span>{{ icon('calendar') }}{{ date }}</span>
+    {% if event.venue %}<span>{{ icon('map-pin') }}{{ event.venue }}</span>{% endif %}
+    <a class="link-more" href="{{ url_for('admin.events', edit=event.id) }}">Edit event details</a>
+  </div>
+  <p class="hint">New event? <a href="{{ url_for('admin.events') }}">Add it on the Events page</a> and it will appear in this list.</p>
+</section>
+
+{% if poster %}
+<section class="card">
+  <h2>Share link</h2>
+  <div class="poster-link">
+    <input value="{{ link }}" readonly aria-label="Poster link">
+    <button class="btn btn-primary" type="button" data-copy="{{ link }}">{{ icon('file-text') }}Copy link</button>
+    <a class="btn" href="{{ link }}" target="_blank" rel="noopener">Open</a>
+  </div>
+</section>
+
 <div class="stats">
   <div class="stat">
     <span class="stat-icon">{{ icon('users') }}</span>
@@ -16,12 +50,50 @@
       <p class="stat-sub">downloaded or shared</p></div>
   </div>
 </div>
+{% endif %}
 
 <section class="card">
-  <div class="card-head">
-    <h2>Names on posters</h2>
-    <a class="link-more" href="{{ poster_url }}" target="_blank" rel="noopener">{{ poster_url }}</a>
-  </div>
+  <h2>{{ 'Poster design' if poster else 'Add the poster' }}</h2>
+  <form id="poster-form" method="post" action="{{ url_for('admin.save_poster', event_id=event.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="x" value="{{ poster.spot_x if poster else 0.5 }}">
+    <input type="hidden" name="y" value="{{ poster.spot_y if poster else 0.5 }}">
+    <input type="hidden" name="r" value="{{ poster.spot_r if poster else 0.12 }}">
+    <div class="poster-editor">
+      <figure class="poster-preview">
+        <canvas id="poster-edit" width="1140" height="1600" {% if poster %}data-poster="{{ url_for('register.poster_image', code=poster.code, v=poster.version) }}"{% endif %}
+                {% if not poster %}hidden{% endif %} aria-label="Poster preview: drag the circle to move it"></canvas>
+        <p class="poster-empty muted" id="poster-empty" {% if poster %}hidden{% endif %}>The poster preview appears here.</p>
+      </figure>
+      <div>
+        <label>{{ 'Replace poster picture' if poster else 'Poster picture' }}
+          <span class="photo-pick">
+            <span class="btn">{{ icon('upload') }}<span>Choose poster (JPG or PNG)</span></span>
+            <input id="poster-file" name="image" type="file" accept="image/jpeg,image/png,image/webp" {% if not poster %}required{% endif %}>
+          </span>
+        </label>
+        <p class="hint">The final design from your designer. The system finds the clearest spot for the guest’s photo and name so they don’t cover the poster’s details.</p>
+        <div id="poster-controls" {% if not poster %}hidden{% endif %}>
+          <p class="hint">Drag the circle on the poster to move it.</p>
+          <label>Photo size
+            <input id="poster-size" type="range" min="0.05" max="0.2" step="0.005">
+          </label>
+          <button class="btn btn-sm" type="button" id="poster-auto">{{ icon('refresh') }}Find the best spot again</button>
+        </div>
+        <label class="poster-caption-label">Suggested caption
+          <textarea name="caption" rows="6" maxlength="1000">{{ caption }}</textarea>
+        </label>
+        <p class="hint">Guests can change it. The poster link is added at the end automatically.</p>
+        <p class="field-error" id="poster-error" hidden></p>
+        <button class="btn btn-primary btn-lg btn-block">{{ icon('check') }}Save poster</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+{% if poster %}
+<section class="card">
+  <h2>Names on posters</h2>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Name</th><th>Made (EAT)</th></tr></thead>
@@ -35,4 +107,8 @@
   </table>
   </div>
 </section>
+{% endif %}
+<script src="{{ asset('/poster-draw.js') }}" defer></script>
+<script src="{{ asset('/poster-admin.js') }}" defer></script>
+{% endif %}
 {% endblock %}
