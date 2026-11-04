@@ -140,6 +140,7 @@ create table event_posters (
     spot_y     real not null,                 -- ... and of its height
     spot_r     real not null,                 -- circle radius, fraction of the poster width
     caption    text not null default '',      -- suggested post text; the link is added after it
+    layout     jsonb,                         -- ribbon and name: {badge|name: {x, y, size}}; empty = under the photo
     updated_at timestamptz not null default now()
 );
 -- One row per visitor per poster (hash of poster + address + browser), one per name put on a poster.

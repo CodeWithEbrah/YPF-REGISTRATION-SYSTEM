@@ -36,7 +36,7 @@ const PosterDraw = (() => {
 
   function pill(c, text, cx, cy, size, fill, color, padX, maxW) {
     c.font = `800 ${size}px ${FONT}`;
-    while (c.measureText(text).width > maxW - padX * 2 && size > 8) c.font = `800 ${--size}px ${FONT}`;
+    while (c.measureText(text).width > maxW - padX * 2 && size > 6) c.font = `800 ${--size}px ${FONT}`;
     const w = c.measureText(text).width + padX * 2, h = size * 1.75;
     c.save();
     c.shadowColor = "rgba(0, 0, 0, .28)"; c.shadowBlur = h / 4; c.shadowOffsetY = h / 14;
@@ -45,13 +45,26 @@ const PosterDraw = (() => {
     c.restore();
     c.fillStyle = color; c.textAlign = "center"; c.textBaseline = "middle";
     c.fillText(text, cx, cy + size * .05);
+    return { x: cx - w / 2, y: cy - h / 2, w, h };
   }
 
-  // Poster at full size with the overlay. name "" shows a grey "Your Name" placeholder.
-  function draw(c, poster, spot, { photo = null, zoom = 1, pan, name = "" } = {}) {
+  // Where the ribbon and name sit when the admin hasn't moved them: centred under the photo.
+  // Each is { x, y, size }: centre as fractions of the poster's width and height, font size as a fraction of the width.
+  function textLayout(spot, W, H) {
+    const s = spot.r * W / 168, badgeY = spot.y * H + spot.r * W + 6 * s;
+    return {
+      badge: { x: spot.x, y: badgeY / H, size: 27 * s / W },
+      name: { x: spot.x, y: (badgeY + 82 * s) / H, size: 46 * s / W },
+    };
+  }
+
+  // Poster at full size with the overlay. name "" shows a grey "Your Name" placeholder. layout null = textLayout.
+  // Returns where each part was drawn (in poster pixels), so the admin editor can tell what was clicked.
+  function draw(c, poster, spot, { photo = null, zoom = 1, pan, name = "", layout = null } = {}) {
     const [W, H] = sizeOf(poster);
     c.canvas.width = W; c.canvas.height = H;
     c.drawImage(poster, 0, 0, W, H);
+    const L = layout || textLayout(spot, W, H);
     const r = spot.r * W, x = spot.x * W, y = spot.y * H, s = r / 168;  // s: 1 = the size first designed
     c.save();  // green ring with a soft shadow, then a white ring, then the photo
     c.shadowColor = "rgba(0, 0, 0, .35)"; c.shadowBlur = 30 * s; c.shadowOffsetY = 8 * s;
@@ -59,19 +72,13 @@ const PosterDraw = (() => {
     c.restore();
     c.fillStyle = "#fff"; c.beginPath(); c.arc(x, y, r + 9 * s, 0, Math.PI * 2); c.fill();
     drawPhoto(c, x, y, r, photo, zoom, pan);
-    const badgeY = y + r + 6 * s;
-    if ("letterSpacing" in c) c.letterSpacing = `${2 * s}px`;
-    pill(c, "I’LL BE ATTENDING", x, badgeY, Math.round(27 * s), YELLOW, GREEN_DEEP, 32 * s, 420 * s);
+    const bs = L.badge.size * W, ns = L.name.size * W;  // padding and widest width keep the first design's proportions
+    if ("letterSpacing" in c) c.letterSpacing = `${bs * 2 / 27}px`;
+    const badge = pill(c, "I’LL BE ATTENDING", L.badge.x * W, L.badge.y * H, Math.round(bs), YELLOW, GREEN_DEEP, bs * 32 / 27, bs * 420 / 27);
     if ("letterSpacing" in c) c.letterSpacing = "0px";
-    pill(c, name || "Your Name", x, badgeY + 82 * s, Math.round(46 * s), "#fff", name ? GREEN_DEEP : "#9aa89f", 36 * s, 476 * s);
-  }
-
-  // Move a spot so the whole overlay stays on the poster.
-  function clampSpot(spot, W, H) {
-    const r = spot.r * W;
-    spot.x = Math.min(1 - BOX.half * r / W, Math.max(BOX.half * r / W, spot.x));
-    spot.y = Math.min(1 - BOX.bottom * r / H, Math.max(BOX.top * r / H, spot.y));
-    return spot;
+    const nameBox = pill(c, name || "Your Name", L.name.x * W, L.name.y * H, Math.round(ns), "#fff",
+                         name ? GREEN_DEEP : "#9aa89f", ns * 36 / 46, ns * 476 / 46);
+    return { photo: { x, y, r: r + 16 * s }, badge, name: nameBox };
   }
 
   // Look for the calmest part of the poster for the overlay: text, logos and edges are "busy", plain areas are not.
@@ -106,5 +113,5 @@ const PosterDraw = (() => {
     return results.find((b) => b.cost <= calmest * 1.3 + 1);
   }
 
-  return { draw, drawPhoto, clampPan, clampSpot, findSpot, sizeOf };
+  return { draw, drawPhoto, clampPan, findSpot, textLayout, sizeOf };
 })();

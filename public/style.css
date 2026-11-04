@@ -488,6 +488,10 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .poster-editor { display: grid; gap: 20px; align-items: start; }
 @media (min-width: 900px) { .poster-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 #poster-edit { cursor: move; touch-action: none; }
+#poster-edit:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.seg .btn[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.poster-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .poster-empty { display: grid; place-items: center; aspect-ratio: 3 / 4; margin: 0; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--tint-2); }
 .poster-caption-label { margin-top: 18px; }
 

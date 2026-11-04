@@ -59,10 +59,12 @@
     <input type="hidden" name="x" value="{{ poster.spot_x if poster else 0.5 }}">
     <input type="hidden" name="y" value="{{ poster.spot_y if poster else 0.5 }}">
     <input type="hidden" name="r" value="{{ poster.spot_r if poster else 0.12 }}">
+    <input type="hidden" name="layout" value='{{ poster.layout|tojson if poster else "null" }}'>
     <div class="poster-editor">
       <figure class="poster-preview">
         <canvas id="poster-edit" width="1140" height="1600" {% if poster %}data-poster="{{ url_for('register.poster_image', code=poster.code, v=poster.version) }}"{% endif %}
-                {% if not poster %}hidden{% endif %} aria-label="Poster preview: drag the circle to move it"></canvas>
+                {% if not poster %}hidden{% endif %} tabindex="0"
+                aria-label="Poster preview: drag the photo, ribbon or name to move it; arrow keys nudge the selected one"></canvas>
         <p class="poster-empty muted" id="poster-empty" {% if poster %}hidden{% endif %}>The poster preview appears here.</p>
       </figure>
       <div>
@@ -74,11 +76,20 @@
         </label>
         <p class="hint">The final design from your designer. The system finds the clearest spot for the guest’s photo and name so they don’t cover the poster’s details.</p>
         <div id="poster-controls" {% if not poster %}hidden{% endif %}>
-          <p class="hint">Drag the circle on the poster to move it.</p>
-          <label>Photo size
-            <input id="poster-size" type="range" min="0.05" max="0.2" step="0.005">
+          <p class="hint">Click the photo, the ribbon or the name on the poster, then drag it where you want it.
+            Arrow keys nudge it a little.</p>
+          <div class="seg" role="group" aria-label="Part to move and resize">
+            <button type="button" class="btn btn-sm" data-part="photo" aria-pressed="true">Photo</button>
+            <button type="button" class="btn btn-sm" data-part="badge" aria-pressed="false">“I’ll be attending”</button>
+            <button type="button" class="btn btn-sm" data-part="name" aria-pressed="false">Name</button>
+          </div>
+          <label><span id="poster-size-label">Photo size</span>
+            <input id="poster-size" type="range" step="0.001">
           </label>
-          <button class="btn btn-sm" type="button" id="poster-auto">{{ icon('refresh') }}Find the best spot again</button>
+          <div class="poster-buttons">
+            <button class="btn btn-sm" type="button" id="poster-lineup">Line up text under the photo</button>
+            <button class="btn btn-sm" type="button" id="poster-auto">{{ icon('refresh') }}Find the best spot again</button>
+          </div>
         </div>
         <label class="poster-caption-label">Suggested caption
           <textarea name="caption" rows="6" maxlength="1000">{{ caption }}</textarea>

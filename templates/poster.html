@@ -18,7 +18,7 @@
       <canvas id="poster" width="1140" height="1600"
               data-poster="{{ url_for('register.poster_image', code=p.code, v=p.version) }}"
               data-made="{{ url_for('register.poster_made', code=p.code) }}" data-file="{{ p.name }}"
-              data-x="{{ p.spot_x }}" data-y="{{ p.spot_y }}" data-r="{{ p.spot_r }}"
+              data-x="{{ p.spot_x }}" data-y="{{ p.spot_y }}" data-r="{{ p.spot_r }}" data-layout='{{ p.layout|tojson }}'
               role="img" aria-label="Preview of your personalised poster"></canvas>
     </figure>
 

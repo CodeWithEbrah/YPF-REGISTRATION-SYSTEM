@@ -69,7 +69,7 @@ def latest_poster():
 @bp.route("/poster/<code>")
 def poster(code):
     """Public page where anyone makes their own "I'll be attending" poster. All drawing happens in the browser."""
-    p = one("""select p.event_id, p.code, p.spot_x, p.spot_y, p.spot_r, p.caption,
+    p = one("""select p.event_id, p.code, p.spot_x, p.spot_y, p.spot_r, p.layout, p.caption,
                       extract(epoch from p.updated_at)::bigint as version, e.name, e.date, e.venue
                  from event_posters p join events e on e.id = p.event_id where p.code = %s""", (code,)) or abort(404)
     run("""insert into poster_visits (visitor, event_id) values (%s, %s)

@@ -11,6 +11,7 @@ const caption = document.getElementById("poster-caption");
 const statusLine = document.getElementById("poster-status");
 const buttons = document.querySelectorAll("[data-poster-action]:not([data-poster-action=copy])");
 const spot = { x: +canvas.dataset.x, y: +canvas.dataset.y, r: +canvas.dataset.r };
+const layout = JSON.parse(canvas.dataset.layout || "null");  // where the admin put the ribbon and name
 
 // Same rule as the server (helpers.POSTER_NAME_RE): words of letters (apostrophes allowed) joined by space or hyphen;
 // a full stop only after a word, so links like "evil.com" are refused.
@@ -33,7 +34,7 @@ function draw() {
   const name = cleanName();
   const typed = nameInput.value.trim();
   nameError.hidden = !typed || !!name;
-  PosterDraw.draw(ctx, poster, spot, { photo, zoom, pan, name: name || "" });
+  PosterDraw.draw(ctx, poster, spot, { photo, zoom, pan, name: name || "", layout });
 
   const cc = cropView.getContext("2d"), half = cropView.width / 2;
   cc.clearRect(0, 0, cropView.width, cropView.height);

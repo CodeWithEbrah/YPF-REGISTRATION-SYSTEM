@@ -2,6 +2,7 @@
 contacts import, events, staff accounts and reports."""
 import csv
 import io
+import json
 import os
 import secrets
 import uuid
@@ -518,7 +519,7 @@ def poster_stats():
     wanted = request.args.get("event")
     event = (next((e for e in events if str(e["id"]) == wanted), None)
              or next((e for e in events if e["active"]), None) or events[0])
-    poster = one("""select code, spot_x, spot_y, spot_r, caption, extract(epoch from updated_at)::bigint as version
+    poster = one("""select code, spot_x, spot_y, spot_r, layout, caption, extract(epoch from updated_at)::bigint as version
                       from event_posters where event_id = %s""", (event["id"],))
     stats = one("""select count(*) as people, coalesce(sum(opens), 0) as opens,
                           (select count(*) from poster_makes where event_id = %(id)s) as made
@@ -540,8 +541,9 @@ def save_poster(event_id):
         x, y, r = (float(request.form[k]) for k in ("x", "y", "r"))
     except (KeyError, ValueError):
         x = y = r = -1.0
-    if not (0 <= x <= 1 and 0 <= y <= 1 and 0.03 <= r <= 0.3):
-        flash("The photo position was not saved. Please refresh the page and try again.", "error")
+    layout = poster_layout(request.form.get("layout"))
+    if not (0 <= x <= 1 and 0 <= y <= 1 and 0.02 <= r <= 0.3) or layout is False:
+        flash("The positions were not saved. Please refresh the page and try again.", "error")
         return back
     upload = request.files.get("image")
     image = upload.read() if upload and upload.filename else None
@@ -551,18 +553,34 @@ def save_poster(event_id):
         return back
     caption = request.form.get("caption", "").strip()[:1000]
     if image:
-        run("""insert into event_posters (event_id, code, image, mime, spot_x, spot_y, spot_r, caption)
-               values (%s, %s, %s, %s, %s, %s, %s, %s)
+        run("""insert into event_posters (event_id, code, image, mime, spot_x, spot_y, spot_r, layout, caption)
+               values (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)
                on conflict (event_id) do update set image = excluded.image, mime = excluded.mime,
                    spot_x = excluded.spot_x, spot_y = excluded.spot_y, spot_r = excluded.spot_r,
-                   caption = excluded.caption, updated_at = now()""",
-            (event_id, secrets.token_urlsafe(6), image, mime, x, y, r, caption))
-    elif not run("""update event_posters set spot_x = %s, spot_y = %s, spot_r = %s, caption = %s, updated_at = now()
-                     where event_id = %s""", (x, y, r, caption, event_id)):
+                   layout = excluded.layout, caption = excluded.caption, updated_at = now()""",
+            (event_id, secrets.token_urlsafe(6), image, mime, x, y, r, layout, caption))
+    elif not run("""update event_posters set spot_x = %s, spot_y = %s, spot_r = %s, layout = %s::jsonb, caption = %s,
+                           updated_at = now()
+                     where event_id = %s""", (x, y, r, layout, caption, event_id)):
         flash("Please choose the poster picture first.", "error")
         return back
     flash("Poster saved. Share the link below – guests can make their poster straight away.", "success")
     return back
+
+
+def poster_layout(raw):
+    """The ribbon and name positions sent by the editor, checked number by number.
+    Returns JSON text to store, None for "under the photo", or False if anything is out of range."""
+    if not raw or raw == "null":
+        return None
+    try:
+        data = json.loads(raw)
+        layout = {part: {k: round(float(data[part][k]), 4) for k in ("x", "y", "size")} for part in ("badge", "name")}
+    except (ValueError, TypeError, KeyError):
+        return False
+    if all(0 <= p["x"] <= 1 and 0 <= p["y"] <= 1 and 0.005 <= p["size"] <= 0.12 for p in layout.values()):
+        return json.dumps(layout)
+    return False
 
 
 @bp.route("/qa", methods=["GET", "POST"])
