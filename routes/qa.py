@@ -9,7 +9,7 @@ from flask import Blueprint, abort, jsonify, render_template, request, session
 
 from auth import client_ip
 from db import all_rows, one, over_limit
-from helpers import clean_poster_name, clean_question, eat, hash_token, message
+from helpers import clean_question, eat, hash_token, message
 
 bp = Blueprint("qa", __name__)
 
@@ -39,7 +39,7 @@ def feed(code):
         return jsonify(open=False, entries=[], version=0, now=time.time())
     since = request.args.get("since", default=0, type=int)
     rows = all_rows(
-        """select id, author, body, status, version,
+        """select id, body, status, version,
                   extract(epoch from updated_at)::float as updated, extract(epoch from sent_at)::float as sent
              from qa_entries
             where pad_id = %(pad)s and version > %(since)s
@@ -66,25 +66,21 @@ def type_question(code):
     text, problem = clean_question(request.form.get("text"))
     if problem:
         return jsonify(error=problem), 400
-    typed_name = request.form.get("name", "").strip()
-    name = clean_poster_name(typed_name) if typed_name else ""
-    if name is None:
-        return jsonify(error="Please use letters only in your name – no numbers, links or symbols."), 400
     status = "removed" if not text else "sent" if request.form.get("send") == "1" else "typing"
 
     entry_id = request.form.get("id", type=int)
     if entry_id:
         row = one(
-            """update qa_entries set body = %s, author = %s, status = %s, updated_at = now(),
+            """update qa_entries set body = %s, status = %s, updated_at = now(),
                       sent_at = case when %s = 'sent' then now() end, version = nextval('qa_version')
                 where id = %s and pad_id = %s and token_hash = %s and status = 'typing' returning id""",
-            (text, name, status, status, entry_id, p["id"], hash_token(token)),
+            (text, status, status, entry_id, p["id"], hash_token(token)),
         )
     elif text:
         row = one(
-            """insert into qa_entries (pad_id, author, token_hash, body, status, sent_at)
-               values (%s, %s, %s, %s, %s, case when %s = 'sent' then now() end) returning id""",
-            (p["id"], name, hash_token(token), text, status, status),
+            """insert into qa_entries (pad_id, token_hash, body, status, sent_at)
+               values (%s, %s, %s, %s, case when %s = 'sent' then now() end) returning id""",
+            (p["id"], hash_token(token), text, status, status),
         )
     else:
         row = None

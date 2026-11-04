@@ -120,7 +120,7 @@ create sequence qa_version;
 create table qa_entries (
     id         bigint generated always as identity primary key,
     pad_id     bigint not null references qa_pads (id) on delete cascade,
-    author     text not null default '',      -- name the guest gave (optional)
+    author     text not null default '',      -- unused: questions are anonymous
     token_hash text not null,                 -- hash of the guest's device key: only they can edit their draft
     body       text not null default '',
     status     text not null default 'typing' check (status in ('typing', 'sent', 'removed')),
