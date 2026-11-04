@@ -604,9 +604,12 @@ def qa_pads():
             return redirect(url_for("admin.qa_pads", edit=pad_id))
         values = (event["id"], title or f"Questions – {event['name']}", opens, closes)
         if action == "update":
-            run("update qa_pads set event_id = %s, title = %s, opens_at = %s, closes_at = %s where id = %s",
-                values + (pad_id,))
-            flash("Q&A pad saved.", "success")
+            # A pad that has closed is a record of what was asked: it can be viewed or deleted, not changed.
+            if run("""update qa_pads set event_id = %s, title = %s, opens_at = %s, closes_at = %s
+                       where id = %s and closes_at > now()""", values + (pad_id,)):
+                flash("Q&A pad saved.", "success")
+            else:
+                flash("This Q&A has closed, so it can no longer be edited. You can still open it to see the questions.", "error")
             return redirect(url_for("admin.qa_pads"))
         pad = one("""insert into qa_pads (event_id, title, opens_at, closes_at, code)
                      values (%s, %s, %s, %s, %s) returning id""", values + (secrets.token_urlsafe(9),))
@@ -619,7 +622,7 @@ def qa_pads():
                   (select count(*) from qa_entries x where x.pad_id = q.id and x.status = 'sent') as questions
              from qa_pads q join events e on e.id = q.event_id order by q.opens_at desc"""
     )
-    editing = next((q for q in pads if str(q["id"]) == request.args.get("edit")), None)
+    editing = next((q for q in pads if str(q["id"]) == request.args.get("edit") and q["state"] != "closed"), None)
     # New pads: open now until the end of the active (or newest) event's day.
     event = next((e for e in events if e["active"]), events[0] if events else None)
     now = datetime.now(EAT).replace(second=0, microsecond=0)
@@ -633,7 +636,8 @@ def qa_pads():
 @login_required("admin")
 def qa_screen(pad_id):
     """The big-screen view: QR code to join, and the questions appearing live."""
-    pad = one("""select q.*, e.name as event_name, now() between q.opens_at and q.closes_at as is_open
+    pad = one("""select q.*, e.name as event_name, now() between q.opens_at and q.closes_at as is_open,
+                        now() > q.closes_at as is_closed
                    from qa_pads q join events e on e.id = q.event_id where q.id = %s""", (pad_id,)) or abort(404)
     link = f"{os.environ['BASE_URL'].rstrip('/')}/qa/{pad['code']}"
     qr = segno.make(link, error="m")

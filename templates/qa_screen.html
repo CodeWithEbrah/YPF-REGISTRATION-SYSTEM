@@ -7,13 +7,20 @@
   <aside class="card qa-join">
     <p class="eyebrow">{{ pad.event_name }}</p>
     <h1>{{ pad.title }}</h1>
+    {% if pad.is_closed %}
+    <p class="qa-closed">{{ icon('lock') }}This Q&amp;A has closed</p>
+    <p class="muted qa-when">It was open {{ pad.opens_at|eat }} – {{ pad.closes_at|eat }}. The questions asked stay here for you to read.</p>
+    {% else %}
     <img class="qa-qr" src="{{ qr_svg }}" alt="QR code that opens the question pad">
     <p class="qa-scan">Scan to ask a question</p>
     <p class="qa-link">{{ link.split('://')[-1] }}</p>
-    <p class="muted qa-when">{% if pad.is_open %}Open until {{ pad.closes_at|eat('%I:%M %p, %d %b') }}{% else %}Open {{ pad.opens_at|eat }} – {{ pad.closes_at|eat }}{% endif %}</p>
+    <p class="muted qa-when">{% if pad.is_open %}Open until {{ pad.closes_at|eat('%I:%M %p, %d %b') }}{% else %}Opens {{ pad.opens_at|eat }}{% endif %}</p>
+    {% endif %}
     <div class="qa-tools no-print">
+      {% if not pad.is_closed %}
       <button class="btn btn-sm" type="button" data-copy="{{ link }}">{{ icon('file-text') }}<span>Copy link</span></button>
       <a class="btn btn-sm" href="{{ qr_png }}" download="QA-{{ pad.code }}.png">{{ icon('download') }}QR image</a>
+      {% endif %}
       <button class="btn btn-sm" type="button" data-fullscreen>{{ icon('maximize') }}Full screen</button>
     </div>
   </aside>

@@ -24,9 +24,15 @@
           {% else %}<span class="pill pill-error">Closed</span>{% endif %}</td>
       <td>{{ q.questions }}</td>
       <td class="right nowrap">
-        <a class="btn btn-sm btn-primary" href="{{ url_for('admin.qa_screen', pad_id=q.id) }}" target="_blank" rel="noopener">{{ icon('maximize') }}Open pad</a>
+        <a class="btn btn-sm btn-primary" href="{{ url_for('admin.qa_screen', pad_id=q.id) }}" target="_blank" rel="noopener">{{ icon('maximize') }}{{ 'View questions' if q.state == 'closed' else 'Open pad' }}</a>
+        {% if q.state == 'closed' %}
+        {#- Closed pads are a record: they open for viewing, but the link and the details can't be shared or changed. -#}
+        <button class="btn btn-sm" type="button" disabled title="This Q&amp;A has closed">{{ icon('file-text') }}<span>Copy link</span></button>
+        <button class="btn btn-sm" type="button" disabled title="This Q&amp;A has closed">Edit</button>
+        {% else %}
         <button class="btn btn-sm" type="button" data-copy="{{ base }}/qa/{{ q.code }}">{{ icon('file-text') }}<span>Copy link</span></button>
         <a class="btn btn-sm" href="{{ url_for('admin.qa_pads', edit=q.id) }}#pad-form">Edit</a>
+        {% endif %}
         <form method="post">
           <input type="hidden" name="csrf" value="{{ csrf_token() }}">
           <input type="hidden" name="pad_id" value="{{ q.id }}">

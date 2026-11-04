@@ -518,6 +518,8 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .qa-qr { display: block; width: 100%; max-width: 340px; margin: 0 auto; image-rendering: pixelated; }
 .qa-scan { margin: 12px 0 2px; font-size: 1.35rem; font-weight: 800; color: var(--green-dark); }
 .qa-link { margin: 0 0 6px; font-weight: 600; overflow-wrap: anywhere; }
+.qa-closed { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 6px; padding: 10px 16px; border-radius: 12px; background: var(--red-tint); color: var(--red); font-weight: 700; }
+.btn:disabled[title] { cursor: not-allowed; }
 .qa-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 @media (min-width: 1000px) {
   .qa-screen { grid-template-columns: 380px minmax(0, 1fr); }
