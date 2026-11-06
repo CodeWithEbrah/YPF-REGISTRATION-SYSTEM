@@ -108,7 +108,8 @@
 <div class="grid-2">
   <section class="card">
     <div class="card-head"><h2>From link to arrival</h2></div>
-    {% set top = counts.links_sent or 1 %}
+    {# Guests added at the gate never got a link, so a later step can be bigger than an earlier one. #}
+    {% set top = [counts.links_sent, reg_total, counts.checked_in, 1]|max %}
     <div class="hbars">
       {% for label, value, prev, cls in [
           ('Links sent', counts.links_sent, none, 'step-1'),
@@ -117,7 +118,7 @@
       <div class="hbar-row">
         <span class="hbar-label">{{ label }}</span>
         <span class="hbar-track"><span class="hbar {{ cls }}" style="width: {{ (100 * value / top)|round|int }}%"></span></span>
-        <span class="hbar-value"><b>{{ value }}</b>{% if prev is not none %}<small>{{ pct(value, prev) }}% of previous</small>{% endif %}</span>
+        <span class="hbar-value"><b>{{ value }}</b>{% if prev and value <= prev %}<small>{{ pct(value, prev) }}% of previous</small>{% endif %}</span>
       </div>
       {% endfor %}
     </div>

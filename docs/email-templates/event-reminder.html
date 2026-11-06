@@ -8,14 +8,14 @@
 <!-- YPF Annual Dinner 2026: 29-days-to-go reminder, sent to every member as a Brevo campaign.
      Paste into Brevo: Campaigns → Create an email campaign → Design → "Paste your code".
      Suggested subject: 29 days to go: YPF Annual Dinner 2026 🎉
-     Suggested preview text: Saturday 5 December at Heron Hotel. Secure your seat today.
-     BEFORE SENDING, replace every [SQUARE BRACKET] below: the time, the price and the payment details.
+     Suggested preview text: Early bird KES 3,300 until 11 November. Secure your seat today.
+     BEFORE SENDING, replace [CONTACT PHONE] near the end.
      {{ contact.FIRSTNAME }} is filled in by Brevo from the member's name; members without one see "Member".
      {{ unsubscribe }} is required by Brevo for campaigns; leave it in. -->
 <body style="margin:0; padding:0; background-color:#f3f7f1;">
   <!-- Hidden preview text shown next to the subject in the inbox -->
   <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
-    Saturday 5 December at Heron Hotel. Secure your seat today.
+    Early bird KES 3,300 until 11 November. Secure your seat today.
   </div>
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f7f1;">
@@ -71,7 +71,6 @@
                 <tr>
                   <td style="padding:20px 22px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:23px; color:#15241b;">
                     <p style="margin:0 0 10px 0;"><strong style="color:#3f9a2b;">Date</strong><br>Saturday, 5 December 2026</p>
-                    <p style="margin:0 0 10px 0;"><strong style="color:#3f9a2b;">Time</strong><br>[EVENT TIME, e.g. 6:00 PM]</p>
                     <p style="margin:0;"><strong style="color:#3f9a2b;">Venue</strong><br>Heron Hotel, Nairobi</p>
                   </td>
                 </tr>
@@ -84,32 +83,63 @@
             <td style="padding:24px 36px 8px 36px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#15241b;">
               <h2 style="margin:0 0 10px 0; font-size:20px; line-height:28px; color:#0f2a1b;">Not paid yet? Secure your seat today</h2>
               <p style="margin:0 0 16px 0;">
-                Seats are limited. If you have not paid yet, please pay as soon as you can so we can reserve your place.
+                If you have not paid yet, please pay as soon as you can so we can reserve your place.
               </p>
             </td>
           </tr>
+
+          <!-- Prices: early bird and regular side by side -->
+          <tr>
+            <td style="padding:0 36px 8px 36px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="50%" valign="top" style="padding:0 6px 12px 0;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                           style="background-color:#0f2a1b; border-radius:12px;">
+                      <tr>
+                        <td align="center" style="padding:18px 12px; font-family:Arial, Helvetica, sans-serif; color:#ffffff;">
+                          <p style="margin:0 0 4px 0; font-size:12px; font-weight:bold; letter-spacing:2px; text-transform:uppercase; color:#9bd53a;">Early bird</p>
+                          <p style="margin:0; font-size:28px; line-height:34px; font-weight:bold;">KES 3,300</p>
+                          <p style="margin:6px 0 0 0; font-size:13px; line-height:19px; color:#cfe0d4;">Full payment by<br><strong style="color:#ffffff;">Wednesday 11 November</strong></p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td width="50%" valign="top" style="padding:0 0 12px 6px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                           style="background-color:#f3f7f1; border-radius:12px;">
+                      <tr>
+                        <td align="center" style="padding:18px 12px; font-family:Arial, Helvetica, sans-serif; color:#15241b;">
+                          <p style="margin:0 0 4px 0; font-size:12px; font-weight:bold; letter-spacing:2px; text-transform:uppercase; color:#3f9a2b;">Regular</p>
+                          <p style="margin:0; font-size:28px; line-height:34px; font-weight:bold;">KES 3,500</p>
+                          <p style="margin:6px 0 0 0; font-size:13px; line-height:19px; color:#5b6b60;">From<br><strong style="color:#15241b;">Thursday 12 November</strong></p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- How to pay -->
           <tr>
             <td style="padding:0 36px 8px 36px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
                      style="border:2px solid #3f9a2b; border-radius:12px;">
                 <tr>
                   <td style="padding:20px 22px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:24px; color:#15241b;">
-                    <p style="margin:0 0 8px 0;"><strong>Ticket:</strong> KES [PRICE]</p>
-                    <p style="margin:0 0 8px 0;"><strong>M-Pesa Paybill:</strong> [PAYBILL NUMBER]</p>
-                    <p style="margin:0 0 8px 0;"><strong>Account number:</strong> [ACCOUNT, e.g. your full name]</p>
-                    <p style="margin:0;"><strong>Pay by:</strong> [DEADLINE, e.g. Friday 28 November 2026]</p>
+                    <p style="margin:0 0 12px 0; font-size:16px; font-weight:bold; color:#0f2a1b;">How to pay</p>
+                    <p style="margin:0 0 8px 0;"><strong>Method:</strong> Lipa na M-Pesa, Pochi la Biashara</p>
+                    <p style="margin:0 0 8px 0;"><strong>Number:</strong> 0797 268 691</p>
+                    <p style="margin:0 0 16px 0;"><strong>Name:</strong> Moses Otieno</p>
+                    <p style="margin:0; padding:12px 14px; background-color:#f3f7f1; border-radius:8px; font-size:14px; line-height:22px;">
+                      <strong>Paying in parts?</strong> Partial payments are welcome, at the regular price of KES 3,500.
+                      The early bird price of KES 3,300 is only for full payment made by 11 November.
+                    </p>
                   </td>
                 </tr>
               </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" style="padding:24px 36px 8px 36px;">
-              <!-- Delete this button if you have no payment page link -->
-              <a href="[PAYMENT LINK]"
-                 style="display:inline-block; background-color:#3f9a2b; color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:16px; font-weight:bold; text-decoration:none; padding:14px 28px; border-radius:10px;">
-                Pay for my seat
-              </a>
             </td>
           </tr>
 
@@ -118,7 +148,7 @@
             <td style="padding:24px 36px 8px 36px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#15241b;">
               <h2 style="margin:0 0 10px 0; font-size:20px; line-height:28px; color:#0f2a1b;">Already paid? Thank you!</h2>
               <p style="margin:0 0 16px 0;">
-                You will receive your personal registration link by email. Please fill it in before the event, so
+                You will receive your personal registration link by email soon. Please fill it in before the event, so
                 check-in at the door is quick. If you already registered, you are all set.
               </p>
             </td>
