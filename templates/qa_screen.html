@@ -19,7 +19,7 @@
     <div class="qa-tools no-print">
       {% if not pad.is_closed %}
       <button class="btn btn-sm" type="button" data-copy="{{ link }}">{{ icon('file-text') }}<span>Copy link</span></button>
-      <a class="btn btn-sm" href="{{ qr_png }}" download="QA-{{ pad.code }}.png">{{ icon('download') }}QR image</a>
+      <a class="btn btn-sm" href="{{ qr_png }}" data-qr-png download="QA-{{ pad.code }}.png">{{ icon('download') }}QR image</a>
       {% endif %}
       <button class="btn btn-sm" type="button" data-fullscreen>{{ icon('maximize') }}Full screen</button>
     </div>

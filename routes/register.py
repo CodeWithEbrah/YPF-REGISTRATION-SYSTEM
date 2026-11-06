@@ -77,7 +77,7 @@ def poster(code):
         (poster_visitor(p["event_id"]), p["event_id"]))
     caption = p["caption"] or poster_caption(p)
     return render_template("poster.html", p=p, date=long_date(p["date"]),
-                           caption=f"{caption}\n\nMake your own poster: {request.base_url}")
+                           caption=caption)  # no poster link: only registered guests should make one
 
 
 @bp.route("/poster/<code>/image")

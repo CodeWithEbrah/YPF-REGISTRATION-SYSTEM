@@ -85,7 +85,7 @@ function openSite(url, site) {
   copyCaption().then((ok) => say(`Your poster was downloaded${ok ? " and the caption copied" : ""}. Attach it to your ${site} post.`));
 }
 
-const pageUrl = encodeURIComponent(location.origin + location.pathname);
+// Never share this page's own address: only registered guests should be able to make a poster.
 const actions = {
   jpg: () => { save(file, file.name); copyCaption().then((ok) => say(ok ? "Downloaded! The caption is copied – paste it when you post." : "Downloaded!")); },
   png: () => canvas.toBlob((blob) => {
@@ -95,9 +95,9 @@ const actions = {
   share: nativeShare,
   whatsapp: () => canShareFile() ? nativeShare()
     : openSite(`https://wa.me/?text=${encodeURIComponent(shareText())}`, "WhatsApp"),
-  facebook: () => openSite(`https://www.facebook.com/sharer/sharer.php?u=${pageUrl}`, "Facebook"),
+  facebook: () => openSite("https://www.facebook.com/", "Facebook"),
   x: () => openSite(`https://x.com/intent/post?text=${encodeURIComponent(shareText())}`, "X"),
-  linkedin: () => openSite(`https://www.linkedin.com/sharing/share-offsite/?url=${pageUrl}`, "LinkedIn"),
+  linkedin: () => openSite("https://www.linkedin.com/feed/?shareActive=true", "LinkedIn"),
   copy: () => copyCaption().then((ok) => say(ok ? "Caption copied." : "Could not copy – select the caption and copy it yourself.")),
 };
 

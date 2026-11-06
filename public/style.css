@@ -530,12 +530,36 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 
 /* ---------- Printable list ---------- */
 .print-actions { margin-bottom: 14px; }
-.print-head { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; margin-bottom: 18px; }
-.print-head img { width: 180px; }
-.print-head p { margin: 4px 0 0; }
-.tickbox { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--text); border-radius: 4px; }
+.print-head { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; padding-bottom: 16px; border-bottom: 2px solid var(--green-dark); }
+.print-head img { width: 150px; flex: none; }
+.print-event { flex: 1 1 220px; min-width: 0; }
+.print-event h2 { margin: 0 0 4px; font-size: 1.35rem; }
+.print-event p { margin: 0; color: var(--muted); }
+.print-summary { display: flex; gap: 8px; margin: 0; }
+.print-summary div { min-width: 78px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; text-align: center; }
+.print-summary dt { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.print-summary dd { margin: 2px 0 0; font-size: 1.15rem; font-weight: 800; }
+.print-note { margin: 8px 0 12px; font-size: .8rem; color: var(--muted); }
+.print-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.print-table .c-num { width: 6%; } .print-table .c-name { width: 50%; } .print-table .c-phone { width: 18%; }
+.print-table .c-status { width: 16%; } .print-table .c-tick { width: 10%; }
+.print-table th, .print-table td { padding: 7px 8px; vertical-align: middle; text-align: left; border-bottom: 1px solid var(--line); }
+.print-table th { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; border-bottom: 2px solid var(--text); }
+.print-table th.center, .print-table td.center { text-align: center; }
+.print-table tbody tr:nth-child(even) { background: #f6f8f5; }
+.print-table .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.print-table .name, .print-table .email { display: block; overflow-wrap: anywhere; }
+.print-table .name { font-weight: 700; }
+.print-table .email { margin-top: 1px; font-size: .82em; color: var(--muted); }
+.print-status { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: .78em; font-weight: 700; white-space: nowrap; }
+.print-status.checked_in { color: var(--green-dark); }
+.print-status.registered { color: var(--text); }
+.print-status.link_sent { color: var(--muted); border-style: dashed; }
+.tickbox { display: inline-block; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: 3px; vertical-align: middle; }
 @media print {
   @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }  /* keep the row stripes on paper */
+  .print-table thead { display: table-header-group; }  /* repeat the column titles on every page */
   .sidebar, .topbar, .no-print, .flash, .scrim { display: none !important; }
   body, .plain { background: #fff; font-size: 11px; }
   .shell { margin: 0; }

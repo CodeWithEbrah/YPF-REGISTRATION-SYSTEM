@@ -1,14 +1,15 @@
 // Live Q&A pad: the guests' page (/qa/<code>) and the admin's big screen.
-// Checks for changes every 1.5 s (3 s when nothing has happened for a while). A guest's question is saved while
-// they type, at most twice a second, so everyone sees it being written.
+// The big screen checks for changes every 0.5 s; phones every 1 s (2 s when nothing has happened for a while).
+// A guest's question is saved while they type, about three times a second, so everyone sees it being written.
 
 const root = document.getElementById("qa");
 const list = document.getElementById("qa-list");
 const typingList = document.getElementById("qa-typing");
 const errorLine = document.getElementById("qa-error");
 const removeUrl = root.dataset.remove;  // only on the admin screen
-const POLL_MS = 1500, QUIET_POLL_MS = 3000, QUIET_AFTER_MS = 20000, HIDDEN_POLL_MS = 6000, DRAFT_SECONDS = 30;
-const SAVE_EVERY_MS = 500;
+const POLL_MS = 1000, QUIET_POLL_MS = 2000, QUIET_AFTER_MS = 20000, HIDDEN_POLL_MS = 6000, DRAFT_SECONDS = 30;
+const SCREEN_POLL_MS = 500;  // only one big screen, so it can afford to look often
+const SAVE_EVERY_MS = 300;
 const entries = new Map();
 let version = 0, clockOffset = 0, myDraft = null, stopped = false, lastChange = Date.now();
 
@@ -75,7 +76,31 @@ async function poll() {
     render();
   } catch { /* offline for a moment: try again on the next round */ }
   const quiet = Date.now() - lastChange > QUIET_AFTER_MS;
-  if (!stopped) setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : quiet ? QUIET_POLL_MS : POLL_MS);
+  if (!stopped) setTimeout(poll, document.hidden ? HIDDEN_POLL_MS : removeUrl ? SCREEN_POLL_MS : quiet ? QUIET_POLL_MS : POLL_MS);
+}
+
+// Admin screen: put the YPF emblem in the middle of the QR code, on screen and in the download.
+// The code is made with the highest error correction, so it still scans with the middle covered.
+const qrImage = document.querySelector(".qa-qr"), qrDownload = document.querySelector("[data-qr-png]");
+if (qrImage && qrDownload) {
+  const code = new Image(), logo = new Image();
+  let loaded = 0;
+  code.onload = logo.onload = () => {
+    if (++loaded < 2) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = code.width; canvas.height = code.height;
+    const g = canvas.getContext("2d");
+    g.drawImage(code, 0, 0);
+    const size = canvas.width * 0.2, pad = size * 0.12, at = (canvas.width - size) / 2;
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.roundRect ? g.roundRect(at - pad, at - pad, size + 2 * pad, size + 2 * pad, pad) : g.rect(at - pad, at - pad, size + 2 * pad, size + 2 * pad);
+    g.fill();
+    g.drawImage(logo, at, at, size, size);
+    qrImage.src = qrDownload.href = canvas.toDataURL("image/png");
+  };
+  code.src = qrDownload.href;
+  logo.src = "/img/emblem.png";
 }
 
 function closed() {

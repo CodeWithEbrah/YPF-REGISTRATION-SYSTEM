@@ -9,24 +9,34 @@
   <button class="btn btn-primary" type="button" data-print>{{ icon('printer') }}Print or save as PDF</button>
 </div>
 <section class="card print-sheet">
-  <div class="print-head">
+  <header class="print-head">
     <img src="/img/logo.png" alt="Young Professionals Forum">
-    <div>
+    <div class="print-event">
       <h2>{{ event.name }}</h2>
-      <p class="muted">{{ event.date.strftime('%A %d %B %Y') }}{% if event.venue %} · {{ event.venue }}{% endif %}
-        · {{ guests|length }} guests · printed {{ printed_at.strftime('%d %b %Y, %I:%M %p') }} EAT</p>
+      <p>{{ event.date.strftime('%A %d %B %Y') }}</p>
+      {% if event.venue %}<p>{{ event.venue }}</p>{% endif %}
     </div>
-  </div>
+    <dl class="print-summary">
+      <div><dt>Guests</dt><dd>{{ guests|length }}</dd></div>
+      <div><dt>Checked in</dt><dd>{{ guests|selectattr('status', 'equalto', 'checked_in')|list|length }}</dd></div>
+      <div><dt>Registered</dt><dd>{{ guests|selectattr('status', 'equalto', 'registered')|list|length }}</dd></div>
+      <div><dt>Not registered</dt><dd>{{ guests|selectattr('status', 'equalto', 'link_sent')|list|length }}</dd></div>
+    </dl>
+  </header>
+  <p class="print-note">Printed {{ printed_at.strftime('%d %b %Y, %I:%M %p') }} EAT · Status as at printing</p>
+
   <table class="print-table">
-    <thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Status now</th><th class="center">Arrived</th></tr></thead>
+    <colgroup>
+      <col class="c-num"><col class="c-name"><col class="c-phone"><col class="c-status"><col class="c-tick">
+    </colgroup>
+    <thead><tr><th>#</th><th>Guest</th><th>Phone</th><th>Status</th><th class="center">Arrived</th></tr></thead>
     <tbody>
     {% for g in guests %}
     <tr>
-      <td class="muted">{{ loop.index }}</td>
-      <td><b>{{ g.name }}</b></td>
-      <td class="nowrap">{{ g.phone or '' }}</td>
-      <td>{{ g.email or '' }}</td>
-      <td>{{ statuses[g.status] }}</td>
+      <td class="num">{{ loop.index }}</td>
+      <td><span class="name">{{ g.name }}</span>{% if g.email %}<span class="email">{{ g.email }}</span>{% endif %}</td>
+      <td class="nowrap">{{ g.phone or '—' }}</td>
+      <td><span class="print-status {{ g.status }}">{{ {'link_sent': 'Not registered'}.get(g.status, statuses[g.status]) }}</span></td>
       <td class="center"><span class="tickbox" aria-label="tick box"></span></td>
     </tr>
     {% endfor %}

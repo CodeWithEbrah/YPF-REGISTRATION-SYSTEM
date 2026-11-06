@@ -640,9 +640,9 @@ def qa_screen(pad_id):
                         now() > q.closes_at as is_closed
                    from qa_pads q join events e on e.id = q.event_id where q.id = %s""", (pad_id,)) or abort(404)
     link = f"{os.environ['BASE_URL'].rstrip('/')}/qa/{pad['code']}"
-    qr = segno.make(link, error="m")
-    return render_template("qa_screen.html", pad=pad, link=link,
-                           qr_svg=qr.svg_data_uri(scale=10, dark="#0f2a1b"), qr_png=qr.png_data_uri(scale=24, border=2))
+    qr = segno.make(link, error="h", boost_error=False)  # "h": still scans with the emblem covering the middle
+    return render_template("qa_screen.html", pad=pad, link=link, qr_svg=qr.svg_data_uri(scale=10, dark="#0f2a1b"),
+                           qr_png=qr.png_data_uri(scale=24, border=2, dark="#0f2a1b"))
 
 
 @bp.route("/qa/<int:pad_id>/remove/<int:entry_id>", methods=["POST"])
