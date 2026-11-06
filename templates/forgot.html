@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Forgot password – YPF Events{% endblock %}
+{% block plain %}
+<div class="card form-card">
+  <span class="card-icon">{{ icon('lock') }}</span>
+  <h1>Forgot your password?</h1>
+  <p class="muted">Type the email you log in with. We will email you a link to choose a new password.</p>
+  <form method="post" data-once>
+    <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
+    <button class="btn btn-primary btn-block btn-lg">{{ icon('mail') }}Send me a link</button>
+  </form>
+  <p class="center"><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+</div>
+{% endblock %}

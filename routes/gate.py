@@ -84,33 +84,6 @@ def check_in_by_name(ticket_id):
     return do_check_in(ticket_id, "link_sent")
 
 
-@bp.route("/walk-in", methods=["POST"])
-@login_required()
-def walk_in():
-    """A guest who is on no list (a senior without a ticket, a visitor): record them as attended by name only."""
-    event = active_event()
-    name = " ".join(request.form.get("name", "").split())
-    raw_email = request.form.get("email", "").strip()
-    email = clean_email(raw_email) if raw_email else None  # optional: only for the welcome email
-    if not event or not 2 <= len(name) <= 100:
-        return jsonify(ok=False, message="Type the guest's full name first."), 400
-    if raw_email and not email:
-        return jsonify(ok=False, message=f"“{raw_email}” is not a valid email. Try again, or leave it empty."), 400
-    staff, new_id = session["name"], uuid.uuid4()
-    with get_db().transaction():
-        added = one(
-            """insert into tickets (id, event_id, name, email, token_hash, status, checked_in_at, checked_in_by)
-               values (%s, %s, %s, %s, %s, 'checked_in', now(), %s)
-               on conflict (event_id, email) do nothing returning id""",
-            (new_id, event["id"], name, email, hash_token(make_token(new_id)), staff),
-        )
-        if added:
-            run("insert into checkin_log (ticket_id, action, staff_user) values (%s, 'check_in', %s)", (new_id, staff))
-    if not added:
-        return jsonify(ok=False, message="This email already has a ticket for this event. Search for the guest instead."), 409
-    return jsonify(ok=True, message=f"{name} is checked in.", welcome=f"/gate/welcome/{new_id}" if email else None)
-
-
 def do_check_in(ticket_id, from_status):
     staff = session["name"]
     with get_db().transaction():
@@ -192,10 +165,10 @@ def undo(ticket_id):
 
 
 @bp.route("/register", methods=["GET", "POST"])
-@login_required("admin")
+@login_required()
 def register_on_spot():
-    """Admin registers a guest at the gate: either a paid guest with an unused link (?ticket=<id>),
-    or a new guest with no ticket (email optional)."""
+    """Staff register a guest at the gate and check them in at once: either a paid guest with an unused
+    link (?ticket=<id>), or a new guest who is on no list (email optional)."""
     event = active_event()
     if not event:
         return message("No active event", "Make an event active first.", ok=False)
@@ -209,7 +182,7 @@ def register_on_spot():
         flash(f"{ticket['name']} is already registered. Search for them and check them in.", "warning")
         return redirect(url_for("gate.home"))
 
-    form = {"name": ticket["name"] if ticket else "", "phone": "", "email": "", "consent": False}
+    form = {"name": ticket["name"] if ticket else request.args.get("name", ""), "phone": "", "email": "", "consent": False}
     errors = {}
     if request.method == "POST":
         form, phone, errors = check_guest_form()
@@ -218,16 +191,19 @@ def register_on_spot():
         if not ticket and form["email"] and not email:
             errors["email"] = "This email is not valid. Leave it empty if the guest has no email."
         if not errors:
-            problem = register_guest(event, ticket, form["name"], phone, email)
+            problem, ticket_id = register_guest(event, ticket, form["name"], phone, email)
             if not problem:
-                flash(f"{form['name']} is registered. Now search for them and press Check in.", "success")
+                note = send_welcome(ticket_id)
+                flash(f"{form['name']} is registered and checked in.{note}", "success")
                 return redirect(url_for("gate.home"))
             errors["form"] = problem
     return render_template("gate_register.html", event=event, ticket=ticket, form=form, errors=errors), (400 if errors else 200)
 
 
 def register_guest(event, ticket, name, phone, email):
-    """Create a ticket if needed and register the guest, all-or-nothing. Returns a problem message or None."""
+    """Create a ticket if needed, register the guest and check them in, all-or-nothing.
+    Returns (problem message or None, ticket id)."""
+    staff = session["name"]
     with get_db().transaction():
         if not ticket:
             new_id = uuid.uuid4()
@@ -237,11 +213,17 @@ def register_guest(event, ticket, name, phone, email):
                 (new_id, event["id"], name, email, hash_token(make_token(new_id))),
             )
             if not ticket:
-                return "This email already has a ticket for this event. Search for the guest on the gate page instead."
+                return ("This email already has a ticket for this event. Search for the guest on the gate page instead.",
+                        None)
         problem, attendee_id = save_registration(ticket, name, phone)
         if problem:
             raise psycopg.Rollback  # also removes the ticket created above; psycopg ends the block quietly
+        # A guest already checked in by name stays as they were.
+        if one("""update tickets set status = 'checked_in', checked_in_at = now(), checked_in_by = %s
+                   where id = %s and status = 'registered' returning id""", (staff, ticket["id"])):
+            run("insert into checkin_log (ticket_id, action, staff_user) values (%s, 'check_in', %s)",
+                (ticket["id"], staff))
     if problem:
-        return problem
+        return problem, None
     sync_attendee(attendee_id)  # never fails the registration
-    return None
+    return None, ticket["id"]

@@ -6,6 +6,12 @@ document.querySelectorAll("[data-nav-toggle]").forEach((el) =>
   el.addEventListener("click", () => document.body.classList.toggle("nav-open"))
 );
 
+// A "Show password" tick box reveals every password field in its form.
+document.querySelectorAll("[data-show-password]").forEach((box) =>
+  box.addEventListener("change", () =>
+    box.form.querySelectorAll('[autocomplete$="password"]').forEach((input) => (input.type = box.checked ? "text" : "password")))
+);
+
 // Forms marked data-once disable their buttons after the first press, so a double tap can't submit twice.
 // Done a moment later: a button disabled straight away would drop its name/value (e.g. action=create) from the form.
 document.querySelectorAll("form[data-once]").forEach((form) =>

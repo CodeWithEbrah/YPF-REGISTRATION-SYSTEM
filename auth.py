@@ -1,13 +1,17 @@
 """Login for admins and staff, page protection, and protection against forged form posts."""
 import hashlib
+import os
 import secrets
 import time
 from functools import wraps
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from brevo import BrevoError, send_template
 from db import add_failure, is_blocked, one, run
+from helpers import message
 
 bp = Blueprint("auth", __name__)
 DUMMY_HASH = generate_password_hash("not-a-real-password")
@@ -137,6 +141,68 @@ def change_password():
             flash("Your new password is saved.", "success")
             return redirect(url_for("admin.home"))
     return render_template("change_password.html", first_time=user["must_change_password"])
+
+
+RESET_MINUTES = 30
+
+
+def reset_signer():
+    return URLSafeTimedSerializer(current_app.secret_key, salt="password-reset")
+
+
+@bp.route("/forgot", methods=["GET", "POST"])
+def forgot_password():
+    """Email a link to choose a new password. Always gives the same answer, so it never reveals who has an account."""
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        # Every request counts (not only wrong ones), so nobody can flood someone's inbox.
+        key, account_key = "forgot:" + client_ip(), "forgot-account:" + email
+        if is_blocked(key, limit=5) or is_blocked(account_key, limit=3):
+            flash("Too many requests. Please wait 10 minutes and try again.", "error")
+            return render_template("forgot.html"), 429
+        add_failure(key)
+        add_failure(account_key)
+        user = one("select id, name, email, password_hash from users where email = %s and active", (email,))
+        if user:
+            # The link carries the current password's fingerprint, so it stops working once the password changes.
+            token = reset_signer().dumps([user["id"], password_marker(user["password_hash"])])
+            link = os.environ["BASE_URL"].rstrip("/") + url_for("auth.reset_password", token=token)
+            try:
+                send_template("BREVO_RESET_TEMPLATE_ID", user["email"], user["name"],
+                              {"NAME": user["name"], "LINK": link, "MINUTES": RESET_MINUTES}, timeout=8)
+            except BrevoError as e:
+                current_app.logger.warning("Password reset email failed for user %s: %s", user["id"], e)
+        flash(f"If that email belongs to an account, a link to choose a new password is on its way. "
+              f"It works for {RESET_MINUTES} minutes. Check your spam folder too.", "success")
+        return redirect(url_for("auth.login"))
+    return render_template("forgot.html")
+
+
+@bp.route("/reset/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    try:
+        user_id, marker = reset_signer().loads(token, max_age=RESET_MINUTES * 60)
+        user = one("select id, password_hash from users where id = %s and active", (user_id,))
+    except (BadSignature, ValueError, TypeError):  # expired, tampered with or garbled
+        user = None
+    if not user or marker != password_marker(user["password_hash"]):
+        return message("This link no longer works",
+                       "It has expired or was already used. Go to the log in page and press "
+                       "\"Forgot your password?\" to get a new one.", 400)
+    if request.method == "POST":
+        new = request.form.get("new", "")
+        if len(new) < 10:
+            flash("The new password must be at least 10 characters.", "error")
+        elif new != request.form.get("confirm", ""):
+            flash("The two passwords are different. Please type them again.", "error")
+        else:
+            # Also ends every other session and makes this link unusable.
+            run("update users set password_hash = %s, must_change_password = false where id = %s",
+                (generate_password_hash(new), user["id"]))
+            session.clear()
+            flash("Your new password is saved. Log in with it now.", "success")
+            return redirect(url_for("auth.login"))
+    return render_template("reset_password.html")
 
 
 @bp.route("/account/ping")

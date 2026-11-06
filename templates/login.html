@@ -9,8 +9,10 @@
   <form method="post">
     <label>Email <input name="email" type="email" autocomplete="username" required autofocus></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <label class="check"><input type="checkbox" data-show-password><span>Show password</span></label>
     <p class="hint">First time? Use the one-time code you were given as your password.</p>
     <button class="btn btn-primary btn-block btn-lg">Log in</button>
   </form>
+  <p class="center"><a href="{{ url_for('auth.forgot_password') }}">Forgot your password?</a></p>
 </div>
 {% endblock %}

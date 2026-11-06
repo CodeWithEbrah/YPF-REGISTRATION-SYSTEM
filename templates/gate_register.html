@@ -7,7 +7,8 @@
 <a class="back-link" href="{{ url_for('gate.home') }}">{{ icon('arrow-left') }}Back to gate check-in</a>
 <div class="card narrow-card">
   <div class="card-head"><h2>{% if ticket %}Paid guest who did not register{% else %}Guest without a ticket{% endif %}</h2></div>
-  <p class="muted">{% if ticket %}This guest got a link but never filled in the form. Fill it in with them now.{% else %}For a paid guest who has no ticket, for example someone without an email address.{% endif %}</p>
+  <p class="muted">{% if ticket %}This guest got a link but never filled in the form. Fill it in with them now.{% else %}For a guest who is not on the list, for example a visitor or someone without an email address.{% endif %}
+    They are checked in as soon as you press the button.</p>
 
   {% if errors.form %}<div class="flash error">{{ icon('alert') }}<span>{{ errors.form }}</span></div>{% endif %}
 
@@ -41,7 +42,7 @@
     </label>
     {% if errors.consent %}<p class="field-error">{{ errors.consent }}</p>{% endif %}
 
-    <button class="btn btn-primary btn-block btn-lg">{{ icon('user-check') }}Register guest</button>
+    <button class="btn btn-primary btn-block btn-lg">{{ icon('user-check') }}Register and check in</button>
   </form>
 </div>
 {% endblock %}
