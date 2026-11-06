@@ -18,14 +18,37 @@ async function search() {
   if (!response.ok) { show("Search failed. Check the internet connection and try again.", "error"); return; }
   const guests = await response.json();
   if (box.value.trim() !== q) return; // a newer search is on its way
-  if (!guests.length) {
-    const empty = document.createElement("p");
-    empty.className = "card muted center";
-    empty.textContent = "No guest found with that name.";
-    results.replaceChildren(empty);
-    return;
-  }
-  results.replaceChildren(...guests.map(guestRow));
+  const rows = guests.map(guestRow);
+  if (!guests.length) rows.push(el("p", "card muted center", "No guest found with that name."));
+  results.replaceChildren(...rows, walkInRow(q));
+}
+
+// Seniors without a ticket and visitors who are on no list: record them as attended by name only.
+function walkInRow(name) {
+  const row = el("div", "guest");
+  row.append(el("div", "guest-who muted", "Not on the list?"));
+  const actions = el("div", "actions");
+  actions.append(button(`Check in "${name}" as a new guest`, "btn btn-lg", "user-plus", async () => {
+    const email = prompt(`Check in ${name} as a guest who is not on the list? Make sure the name is spelled in full.\n\n`
+      + "Their email, for the welcome email (optional, leave empty if none):", "");
+    if (email === null) return; // Cancel
+    results.querySelectorAll("button").forEach((b) => (b.disabled = true)); // stop double clicks
+    try {
+      const response = await fetch("/gate/walk-in", {
+        method: "POST", headers: { "X-CSRF": GATE.csrf }, body: new URLSearchParams({ name, email }),
+      });
+      if (loggedOut(response)) return;
+      const data = await response.json();
+      show(data.message, data.ok ? "success" : "error");
+      if (data.welcome) sendWelcome(data.welcome, data.message);
+      if (data.ok) box.value = "";
+    } catch {
+      show("Could not reach the server. Check the internet connection and try again.", "error");
+    }
+    await Promise.all([search(), refreshCounts()]);
+  }));
+  row.append(actions);
+  return row;
 }
 
 // After a timeout the server answers with the login page: go there instead of showing a confusing error.
@@ -80,9 +103,10 @@ function guestRow(g) {
       register.href = "/gate/register?ticket=" + g.id;
       register.append(icon("user-plus"), "Register now");
       actions.append(register);
-    } else {
-      actions.append(el("span", "pill pill-error", "Ask an admin to register them"));
     }
+    actions.append(button("Check in by name", "btn btn-lg", "check", () => {
+      if (confirm(`Check in ${g.name} without registering? Use this for guests of honour, such as seniors.`)) act("honour", g);
+    }));
     if (g.has_email) actions.append(button("Resend link", "btn btn-lg", "mail", () => resend(g)));
   }
   row.append(who, actions);

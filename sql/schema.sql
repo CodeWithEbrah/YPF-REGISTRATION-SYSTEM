@@ -73,7 +73,9 @@ create table tickets (
     unique (event_id, email),               -- one ticket per email per event
     unique (event_id, attendee_id),         -- one ticket per person per event
     -- Keep status and timestamps in agreement so the data can never contradict itself.
-    check ((status = 'link_sent') = (registered_at is null)),
+    -- A guest of honour can be checked in by name without ever registering.
+    constraint tickets_status_matches_registration
+        check (status = 'checked_in' or (status = 'link_sent') = (registered_at is null)),
     check (registered_at is null or attendee_id is not null),
     check ((status = 'checked_in') = (checked_in_at is not null))
 );

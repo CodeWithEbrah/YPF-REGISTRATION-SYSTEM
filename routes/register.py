@@ -158,7 +158,8 @@ def save_registration(ticket, name, phone):
 
             # The "registered_at is null" condition makes the link single-use even if two submissions race.
             if not run(
-                """update tickets set status = 'registered', registered_at = now(), attendee_id = %s
+                """update tickets set status = case status when 'checked_in' then status else 'registered' end,
+                          registered_at = now(), attendee_id = %s
                     where id = %s and registered_at is null""",
                 (attendee_id, ticket["id"]),
             ):

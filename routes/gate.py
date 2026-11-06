@@ -74,14 +74,52 @@ def search():
 @bp.route("/checkin/<uuid:ticket_id>", methods=["POST"])
 @login_required()
 def check_in(ticket_id):
+    return do_check_in(ticket_id, "registered")
+
+
+@bp.route("/honour/<uuid:ticket_id>", methods=["POST"])
+@login_required()
+def check_in_by_name(ticket_id):
+    """Guests of honour (e.g. seniors) who paid but never registered: check them in by name, no form."""
+    return do_check_in(ticket_id, "link_sent")
+
+
+@bp.route("/walk-in", methods=["POST"])
+@login_required()
+def walk_in():
+    """A guest who is on no list (a senior without a ticket, a visitor): record them as attended by name only."""
+    event = active_event()
+    name = " ".join(request.form.get("name", "").split())
+    raw_email = request.form.get("email", "").strip()
+    email = clean_email(raw_email) if raw_email else None  # optional: only for the welcome email
+    if not event or not 2 <= len(name) <= 100:
+        return jsonify(ok=False, message="Type the guest's full name first."), 400
+    if raw_email and not email:
+        return jsonify(ok=False, message=f"“{raw_email}” is not a valid email. Try again, or leave it empty."), 400
+    staff, new_id = session["name"], uuid.uuid4()
+    with get_db().transaction():
+        added = one(
+            """insert into tickets (id, event_id, name, email, token_hash, status, checked_in_at, checked_in_by)
+               values (%s, %s, %s, %s, %s, 'checked_in', now(), %s)
+               on conflict (event_id, email) do nothing returning id""",
+            (new_id, event["id"], name, email, hash_token(make_token(new_id)), staff),
+        )
+        if added:
+            run("insert into checkin_log (ticket_id, action, staff_user) values (%s, 'check_in', %s)", (new_id, staff))
+    if not added:
+        return jsonify(ok=False, message="This email already has a ticket for this event. Search for the guest instead."), 409
+    return jsonify(ok=True, message=f"{name} is checked in.", welcome=f"/gate/welcome/{new_id}" if email else None)
+
+
+def do_check_in(ticket_id, from_status):
     staff = session["name"]
     with get_db().transaction():
-        # "status = 'registered'" means only the first of two simultaneous clicks can succeed.
+        # The status condition means only the first of two simultaneous clicks can succeed.
         done = one(
             f"""update tickets set status = 'checked_in', checked_in_at = now(), checked_in_by = %s
-                 where id = %s and status = 'registered' and event_id = {ACTIVE}
+                 where id = %s and status = %s and event_id = {ACTIVE}
                 returning name""",
-            (staff, ticket_id),
+            (staff, ticket_id, from_status),
         )
         if done:
             run("insert into checkin_log (ticket_id, action, staff_user) values (%s, 'check_in', %s)", (ticket_id, staff))
@@ -140,7 +178,8 @@ def undo(ticket_id):
     staff = session["name"]
     with get_db().transaction():
         done = one(
-            f"""update tickets set status = 'registered', checked_in_at = null, checked_in_by = null
+            f"""update tickets set checked_in_at = null, checked_in_by = null,
+                       status = case when registered_at is null then 'link_sent' else 'registered' end
                  where id = %s and status = 'checked_in' and event_id = {ACTIVE}
                 returning name""",
             (ticket_id,),
