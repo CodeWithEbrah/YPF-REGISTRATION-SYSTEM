@@ -60,7 +60,7 @@ def home():
 
 def event_analytics(event_id, is_admin):
     """Figures for the dashboard charts. All days and times are East Africa Time."""
-    data = {"counts": ticket_counts(event_id)}
+    data = {"counts": ticket_counts(event_id), "arrivals": []}  # stays empty until the first check-in
     data["latest"] = all_rows(
         """select coalesce(a.name, t.name) as name, t.status, t.registered_at
              from tickets t left join attendees a on a.id = t.attendee_id
