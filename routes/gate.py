@@ -115,7 +115,7 @@ def why_not_checked_in(ticket_id):
     if t["status"] == "checked_in":
         return f"Already checked in by {t['checked_in_by']} at {short_time(t['checked_in_at'])}."
     if t["status"] == "link_sent":
-        return "This guest has not registered yet. Ask an admin to register them."
+        return "This guest has not registered yet. Press Register now or Check in by name."
     return "This guest belongs to an event that is not active."
 
 
