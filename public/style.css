@@ -426,11 +426,8 @@ table.clickable tbody tr:hover .row-link b { color: var(--green-dark); text-deco
 .gate-results { margin-top: 18px; display: grid; gap: 12px; }
 .guest {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
-  background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow);
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow);
 }
-.guest.registered { border-left-color: var(--green); }
-.guest.checked_in { border-left-color: #b9c6bc; background: #fbfcfa; }
-.guest.link_sent { border-left-color: #e2b04a; }
 .guest-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .guest-who strong { font-size: 1.2rem; display: block; }
 .guest-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 4px; font-size: .85rem; }
