@@ -76,8 +76,11 @@ def poster(code):
            on conflict (visitor) do update set opens = poster_visits.opens + 1, last_at = now()""",
         (poster_visitor(p["event_id"]), p["event_id"]))
     caption = p["caption"] or poster_caption(p)
+    base = os.environ["BASE_URL"].rstrip("/")  # link previews need full addresses
     return render_template("poster.html", p=p, date=long_date(p["date"]),
-                           caption=caption)  # no poster link: only registered guests should make one
+                           caption=caption,  # no poster link: only registered guests should make one
+                           page_url=f"{base}/poster/{code}",
+                           image_url=f"{base}/poster/{code}/image?v={p['version']}")
 
 
 @bp.route("/poster/<code>/image")

@@ -8,6 +8,7 @@
   <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset('/style.css') }}">
   <script src="{{ asset('/app.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 {#- Child pages may set: active (menu item to highlight) and bare (true = no menu, e.g. guest pages). -#}
 {% set app_layout = session.user_id and not bare %}

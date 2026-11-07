@@ -1,6 +1,15 @@
 {% extends "base.html" %}
 {% set bare = true %}
 {% block title %}My poster – {{ p.name }}{% endblock %}
+{% block head %}
+  {#- Link preview (WhatsApp, Facebook, X…): shows the event's poster as a big thumbnail. -#}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="I'll be attending {{ p.name }}">
+  <meta property="og:description" content="{{ date }}{{ ' · ' ~ p.venue if p.venue }} – make your own poster">
+  <meta property="og:url" content="{{ page_url }}">
+  <meta property="og:image" content="{{ image_url }}">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}
 {% block plain %}
 <div class="poster-tool">
   <header class="poster-intro">
