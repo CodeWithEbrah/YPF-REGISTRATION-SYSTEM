@@ -1,7 +1,9 @@
 """The public guest pages: registration (/register/<token>) and the poster maker (/poster)."""
+import io
 import os
 
 import psycopg
+from PIL import Image
 from flask import Blueprint, Response, abort, redirect, render_template, request, url_for
 
 from auth import client_ip
@@ -80,7 +82,7 @@ def poster(code):
     return render_template("poster.html", p=p, date=long_date(p["date"]),
                            caption=caption,  # no poster link: only registered guests should make one
                            page_url=f"{base}/poster/{code}",
-                           image_url=f"{base}/poster/{code}/image?v={p['version']}")
+                           image_url=f"{base}/poster/{code}/preview?v={p['version']}")
 
 
 @bp.route("/poster/<code>/image")
@@ -88,6 +90,18 @@ def poster_image(code):
     row = one("select image, mime from event_posters where code = %s", (code,)) or abort(404)
     # The address carries ?v=<last change>, so browsers and Vercel's CDN may keep it for good.
     return Response(bytes(row["image"]), mimetype=row["mime"],
+                    headers={"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})
+
+
+@bp.route("/poster/<code>/preview")
+def poster_preview(code):
+    """A small JPG of the poster for link previews: WhatsApp skips thumbnails much over 300 KB."""
+    row = one("select image from event_posters where code = %s", (code,)) or abort(404)
+    img = Image.open(io.BytesIO(bytes(row["image"]))).convert("RGB")
+    img.thumbnail((800, 800))
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=75, optimize=True)
+    return Response(out.getvalue(), mimetype="image/jpeg",
                     headers={"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})
 
 
