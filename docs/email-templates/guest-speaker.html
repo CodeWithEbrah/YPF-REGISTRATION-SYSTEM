@@ -4,81 +4,124 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kelly Inspiration at the YPF Annual Dinner 2026</title>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <!-- YPF Annual Dinner 2026: guest speaker announcement, sent to every member as a Brevo campaign.
      Paste into Brevo: Campaigns → Create an email campaign → Design → "Paste your code".
-     Suggested subject: Our guest speaker: Kelly Inspiration
-     Suggested preview text: Join us on 5 December at the Heron Hotel, Nairobi.
-     Optional photo: replace the comment in "Speaker photo" with the <img> line shown there.
+     Suggested subject: The name we've been keeping quiet
+     Suggested preview text: Kelly Inspiration takes the stage on 5 December.
+     The photo is served from register.ypfkenya.org/img/speaker-kelly.jpg: deploy before sending.
+     Fonts: Apple Mail and iPhone show Archivo Black / Space Mono; Gmail and Outlook fall back to Arial Black / Courier.
      {{ contact.FIRSTNAME }} is filled in by Brevo; members without a name see "Member".
      {{ unsubscribe }} is required by Brevo for campaigns; leave it in. -->
-<body style="margin:0; padding:0; background-color:#f4f4f2;">
+<body style="margin:0; padding:0; background-color:#eef3ec;">
   <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
-    Join us on 5 December at the Heron Hotel, Nairobi.
+    Kelly Inspiration takes the stage on 5 December.
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f2;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef3ec;">
     <tr>
-      <td align="center" style="padding:40px 12px;">
+      <td align="center" style="padding:32px 12px;">
 
         <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"
-               style="width:100%; max-width:560px; background-color:#ffffff; border-top:4px solid #0f2a1b;">
+               style="width:100%; max-width:560px; background-color:#ffffff; border:1px solid #dfe7dc;">
 
-          <!-- Logo -->
+          <!-- Speaker card -->
           <tr>
-            <td style="padding:32px 40px 0 40px;">
-              <img src="https://ypfkenya.org/assets/img/cropped-cropped-YPF-Logo-1-1.png" width="120" alt="Young Professionals Forum"
-                   style="display:block; width:120px; height:auto; border:0;">
+            <td bgcolor="#0f2a1b" style="background-color:#0f2a1b; padding:28px 32px 8px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="top" style="font-family:'Archivo Black', 'Arial Black', Arial, sans-serif; font-weight:900; font-size:22px; line-height:25px; letter-spacing:-0.5px; color:#ffffff; white-space:nowrap; padding-right:12px;">
+                    YPF ANNUAL<br>DINNER 2026
+                  </td>
+                  <td valign="top" align="right" style="font-family:'Archivo Black', 'Arial Black', Arial, sans-serif; font-weight:900; font-size:13px; line-height:18px; color:#ffffff; white-space:nowrap;">
+                    5 DECEMBER<br>NAIROBI
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
-
-          <!-- Headline -->
           <tr>
-            <td style="padding:36px 40px 0 40px; font-family:Georgia, 'Times New Roman', serif; color:#1a1a1a;">
-              <p style="margin:0 0 10px 0; font-family:Arial, Helvetica, sans-serif; font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:#6b6b6b;">
-                YPF Annual Dinner 2026 &middot; Guest speaker
-              </p>
-              <h1 style="margin:0; font-size:34px; line-height:40px; font-weight:normal; color:#0f2a1b;">
-                Kelly Inspiration
-              </h1>
+            <td bgcolor="#0f2a1b" align="center" style="background-color:#0f2a1b; padding:0 32px 24px 32px; font-size:0;">
+              <div style="display:inline-block; width:100%; max-width:260px; vertical-align:middle;">
+                <img src="https://register.ypfkenya.org/img/speaker-kelly.jpg" width="260" alt="Kelly Inspiration"
+                     style="display:block; width:100%; max-width:260px; height:auto; border:0; margin:0 auto;">
+              </div>
+              <div style="display:inline-block; width:100%; max-width:236px; vertical-align:middle; text-align:left;">
+                <p style="margin:0 0 8px 0; font-family:'Space Mono', 'Courier New', monospace; font-size:13px; line-height:18px; color:#9bd53a;">
+                  // just announced
+                </p>
+                <p style="margin:0 0 10px 0; font-family:'Archivo Black', 'Arial Black', Arial, sans-serif; font-weight:900; font-size:32px; line-height:34px; letter-spacing:-0.5px; color:#ffffff;">
+                  Kelly<br>Inspiration
+                </p>
+                <p style="margin:0; font-family:'Space Mono', 'Courier New', monospace; font-size:15px; line-height:22px; color:#cfe0d4;">
+                  Guest Speaker,<br>YPF Annual Dinner
+                </p>
+              </div>
             </td>
           </tr>
-
-          <!-- Speaker photo (optional). To add one, replace this comment with:
-          <tr><td style="padding:28px 40px 0 40px;"><img src="PHOTO URL" width="480" alt="Kelly Inspiration" style="display:block; width:100%; height:auto; border:0;"></td></tr>
-          -->
 
           <!-- Message -->
           <tr>
-            <td style="padding:28px 40px 0 40px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#1a1a1a;">
+            <td style="padding:36px 40px 0 40px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#1a1a1a;">
               <p style="margin:0 0 16px 0;">Dear {{ contact.FIRSTNAME | default : "Member" }},</p>
               <p style="margin:0 0 16px 0;">
-                We are pleased to announce that <strong>Kelly Inspiration</strong> will be our guest speaker at this year's
-                Annual Dinner.
+                For weeks we have been keeping one name quiet. Today we can finally say it:
+                <strong>Kelly Inspiration</strong> will take the stage as our guest speaker at the YPF Annual Dinner on
+                Saturday, 5 December.
               </p>
               <p style="margin:0;">
-                Expect an evening of real conversation, fresh ideas and good company. Come ready to be challenged and
-                inspired, and to meet young professionals from every field.
+                We won't spoil what Kelly has planned for the night. You will have to be in the room for that.
+                What we can tell you is that this is one talk you will not want to hear about second-hand.
               </p>
             </td>
           </tr>
 
-          <!-- Details -->
+          <!-- What the evening holds -->
           <tr>
-            <td style="padding:28px 40px 0 40px;">
+            <td style="padding:32px 40px 0 40px;">
+              <p style="margin:0 0 4px 0; font-family:'Space Mono', 'Courier New', monospace; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#6b6b6b;">
+                What the evening holds
+              </p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-                     style="border-top:1px solid #e2e2de; border-bottom:1px solid #e2e2de; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px; color:#1a1a1a;">
+                     style="font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:23px; color:#1a1a1a;">
                 <tr>
-                  <td width="90" style="padding:14px 0 6px 0; color:#6b6b6b;">Date</td>
-                  <td style="padding:14px 0 6px 0;">Saturday, 5 December 2026</td>
+                  <td width="44" valign="top" style="padding:16px 0; border-bottom:1px solid #e3e9e0; font-family:'Space Mono', 'Courier New', monospace; font-weight:bold; color:#3f9a2b;">01</td>
+                  <td valign="top" style="padding:16px 0; border-bottom:1px solid #e3e9e0;">
+                    <strong>A talk worth dressing up for.</strong> Kelly Inspiration, live, speaking to a room full of
+                    young professionals who are building something.
+                  </td>
                 </tr>
                 <tr>
-                  <td width="90" style="padding:6px 0; color:#6b6b6b;">Venue</td>
-                  <td style="padding:6px 0;">Heron Hotel, Nairobi</td>
+                  <td width="44" valign="top" style="padding:16px 0; border-bottom:1px solid #e3e9e0; font-family:'Space Mono', 'Courier New', monospace; font-weight:bold; color:#3f9a2b;">02</td>
+                  <td valign="top" style="padding:16px 0; border-bottom:1px solid #e3e9e0;">
+                    <strong>The people you should know.</strong> Founders, engineers, lawyers, creatives and everyone in
+                    between, all in one room for one night.
+                  </td>
                 </tr>
                 <tr>
-                  <td width="90" style="padding:6px 0 14px 0; color:#6b6b6b;">Ticket</td>
-                  <td style="padding:6px 0 14px 0;">KES 3,500 &middot; M-Pesa Pochi la Biashara 0797 268 691 (Moses Otieno)</td>
+                  <td width="44" valign="top" style="padding:16px 0; font-family:'Space Mono', 'Courier New', monospace; font-weight:bold; color:#3f9a2b;">03</td>
+                  <td valign="top" style="padding:16px 0;">
+                    <strong>A proper celebration.</strong> Dinner, good conversation and a toast to a year of growing
+                    together.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Ticket -->
+          <tr>
+            <td style="padding:24px 40px 0 40px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="border:2px solid #3f9a2b;">
+                <tr>
+                  <td style="padding:20px 22px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:23px; color:#1a1a1a;">
+                    <p style="margin:0 0 2px 0; font-family:'Space Mono', 'Courier New', monospace; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#6b6b6b;">Your seat</p>
+                    <p style="margin:0 0 12px 0; font-family:'Archivo Black', 'Arial Black', Arial, sans-serif; font-weight:900; font-size:26px; line-height:32px; color:#0f2a1b;">KES 3,500</p>
+                    <p style="margin:0 0 4px 0;">M-Pesa, Pochi la Biashara: <strong>0797 268 691</strong> (Moses Otieno)</p>
+                    <p style="margin:0;">Heron Hotel, Nairobi &middot; Saturday, 5 December 2026</p>
+                  </td>
                 </tr>
               </table>
             </td>
@@ -87,8 +130,15 @@
           <!-- Close -->
           <tr>
             <td style="padding:28px 40px 40px 40px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#1a1a1a;">
-              <p style="margin:0 0 16px 0;">Seats are limited, so please secure yours soon. Questions? Just reply to this email.</p>
-              <p style="margin:0;">See you on 5 December,<br>The YPF Team</p>
+              <p style="margin:0 0 16px 0;">
+                Seats are limited, and with Kelly on the programme we expect them to go quickly. Already paid? You are
+                in. Your personal registration link will reach you by email.
+              </p>
+              <p style="margin:0 0 16px 0;">
+                Bring your questions, and bring a friend who should be in that room (they will need their own ticket).
+                Anything else? Just reply to this email.
+              </p>
+              <p style="margin:0;">See you on 5 December,<br><strong>The YPF Team</strong></p>
             </td>
           </tr>
 
@@ -97,10 +147,10 @@
         <!-- Footer -->
         <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:560px;">
           <tr>
-            <td style="padding:20px 40px; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:19px; color:#8a8a85;">
-              Young Professionals Forum &middot; <a href="https://ypfkenya.org" style="color:#8a8a85;">ypfkenya.org</a><br>
+            <td style="padding:20px 40px; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:19px; color:#7a8a80;">
+              Young Professionals Forum &middot; <a href="https://ypfkenya.org" style="color:#7a8a80;">ypfkenya.org</a><br>
               You are receiving this because you are a YPF member.
-              <a href="{{ unsubscribe }}" style="color:#8a8a85;">Unsubscribe</a>
+              <a href="{{ unsubscribe }}" style="color:#7a8a80;">Unsubscribe</a>
             </td>
           </tr>
         </table>
