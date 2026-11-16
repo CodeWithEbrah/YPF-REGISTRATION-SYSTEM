@@ -72,8 +72,9 @@ def type_question(code):
     text, problem = clean_question(request.form.get("text"))
     if problem:
         return jsonify(error=problem), 400
-    # Per device about three saves a second; per network much more, as a whole hall may share the venue Wi-Fi.
-    if over_limit({"qa:" + hash_token(token): 2000, "qa-ip:" + client_ip(): 40000}):
+    # Per device about three saves a second; per network much more, as a whole hall may share the venue Wi-Fi
+    # (or one mobile-network address): 100 people typing at once make about 150 saves a second.
+    if over_limit({"qa:" + hash_token(token): 2000, "qa-ip:" + client_ip(): 200000}):
         return jsonify(error="You are typing very fast. Please wait a moment."), 429
     status = "removed" if not text else "sent" if request.form.get("send") == "1" else "typing"
     values = {"code": code, "text": text, "status": status, "token": hash_token(token), "id": request.form.get("id", type=int)}

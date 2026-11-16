@@ -6,30 +6,33 @@ Keeping connections open between requests (while Vercel keeps the app warm) save
 a slow new secure connection on every page.
 """
 import os
+import threading
 
 from flask import g
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 _pool = None
+_pool_lock = threading.Lock()
 
 
 def pool():
     global _pool
-    if _pool is None:
-        _pool = ConnectionPool(
-            os.environ["DATABASE_URL"],
-            min_size=1,
-            max_size=4,
-            max_idle=120,                             # close connections unused for 2 minutes
-            check=ConnectionPool.check_connection,    # replace a connection the server has dropped
-            kwargs={
-                "autocommit": True,          # each statement saves at once; use `with db.transaction():` to group
-                "prepare_threshold": None,   # required by the transaction pooler
-                "row_factory": dict_row,     # rows come back as dicts: row["name"]
-            },
-        )
-    return _pool
+    with _pool_lock:  # a cold start serves many requests at once: without this each made (and leaked) its own pool
+        if _pool is None:
+            _pool = ConnectionPool(
+                os.environ["DATABASE_URL"],
+                min_size=1,
+                max_size=4,
+                max_idle=120,                             # close connections unused for 2 minutes
+                check=ConnectionPool.check_connection,    # replace a connection the server has dropped
+                kwargs={
+                    "autocommit": True,          # each statement saves at once; use `with db.transaction():` to group
+                    "prepare_threshold": None,   # required by the transaction pooler
+                    "row_factory": dict_row,     # rows come back as dicts: row["name"]
+                },
+            )
+        return _pool
 
 
 def get_db():
