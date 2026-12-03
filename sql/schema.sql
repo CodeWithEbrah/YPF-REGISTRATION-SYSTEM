@@ -115,7 +115,9 @@ create table qa_pads (
     title      text not null,
     opens_at   timestamptz not null,
     closes_at  timestamptz not null,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    display    text not null default 'all' check (display in ('all', 'qr', 'one')),  -- what the screen and phones show
+    shown_entry bigint                        -- the question on screen when display = 'one'
 );
 -- Every change takes the next number, so screens only fetch what changed since they last looked.
 create sequence qa_version;

@@ -34,8 +34,9 @@ def feed(code):
     """Questions changed since version `since`. Guests get nothing once the pad closes; the admin's screen still does."""
     since = request.args.get("since", default=0, type=int)
     rows = all_rows(  # one query: the pad's state and the changes together
-        """with p as (select id, now() between opens_at and closes_at as is_open from qa_pads where code = %(code)s)
-           select p.is_open, extract(epoch from now())::float as now,
+        """with p as (select id, now() between opens_at and closes_at as is_open, display, shown_entry
+                        from qa_pads where code = %(code)s)
+           select p.is_open, p.display, p.shown_entry, extract(epoch from now())::float as now,
                   e.id, e.body, e.status, e.version,
                   extract(epoch from e.updated_at)::float as updated, extract(epoch from e.sent_at)::float as sent
              from p left join qa_entries e
@@ -51,7 +52,8 @@ def feed(code):
     if not is_open and session.get("role") != "admin":
         return jsonify(open=False, entries=[], version=0, now=now)
     entries = [{k: r[k] for k in ENTRY_FIELDS} for r in rows if r["id"] is not None]
-    response = jsonify(open=is_open, now=now, version=entries[-1]["version"] if entries else since, entries=entries)
+    response = jsonify(open=is_open, now=now, version=entries[-1]["version"] if entries else since, entries=entries,
+                       display=rows[0]["display"], shown=rows[0]["shown_entry"])
     # Guests who are up to date all ask for the same address, so Vercel's CDN can answer them for a second without
     # running this code: the cost stays about the same for 20 or 2,000 phones. Never for anyone logged in (their
     # response carries their login cookie) and never once closed (guests and the admin then get different answers).

@@ -641,7 +641,7 @@ def qa_screen(pad_id):
                    from qa_pads q join events e on e.id = q.event_id where q.id = %s""", (pad_id,)) or abort(404)
     link = f"{os.environ['BASE_URL'].rstrip('/')}/qa/{pad['code']}"
     qr = segno.make(link, error="h", boost_error=False)  # "h": still scans with the emblem covering the middle
-    return render_template("qa_screen.html", pad=pad, link=link, qr_svg=qr.svg_data_uri(scale=10, dark="#0f2a1b"),
+    return render_template("qa_screen.html", pad=pad, link=link, control=request.args.get("control") == "1", qr_svg=qr.svg_data_uri(scale=10, dark="#0f2a1b"),
                            qr_png=qr.png_data_uri(scale=24, border=2, dark="#0f2a1b"))
 
 
@@ -650,6 +650,18 @@ def qa_screen(pad_id):
 def qa_remove(pad_id, entry_id):
     run("""update qa_entries set status = 'removed', version = nextval('qa_version')
             where id = %s and pad_id = %s""", (entry_id, pad_id))
+    return jsonify(ok=True)
+
+
+@bp.route("/qa/<int:pad_id>/display", methods=["POST"])
+@login_required("admin")
+def qa_display(pad_id):
+    """What the big screen and phones show: every question ('all'), only the QR code ('qr'), or one chosen question."""
+    mode = request.form.get("mode")
+    if mode not in ("all", "qr", "one"):
+        return jsonify(error="Unknown screen mode."), 400
+    run("update qa_pads set display = %s, shown_entry = %s where id = %s",
+        (mode, request.form.get("entry", type=int) if mode == "one" else None, pad_id))
     return jsonify(ok=True)
 
 
