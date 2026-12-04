@@ -31,7 +31,7 @@
     <tbody>
     {% for t in tickets %}
     <tr>
-      <td><b>{{ t.name }}</b></td>
+      <td><b>{{ t.name }}</b>{% if t.is_group %} <span class="pill">Group</span>{% endif %}</td>
       <td class="muted">{{ t.email or '–' }}</td>
       <td>{% if t.status == 'link_sent' and not t.link_sent_at %}<span class="pill pill-error">Email not sent</span>
           {% else %}<span class="pill pill-{{ t.status }}">{{ statuses[t.status] }}</span>{% endif %}</td>

@@ -69,6 +69,7 @@ create table tickets (
     checked_in_at   timestamptz,
     checked_in_by   text,
     welcome_sent_at timestamptz,
+    is_group        boolean not null default false,  -- a paid group or company, added by name only
     created_at      timestamptz not null default now(),
     unique (event_id, email),               -- one ticket per email per event
     unique (event_id, attendee_id),         -- one ticket per person per event
@@ -76,7 +77,8 @@ create table tickets (
     -- A guest of honour can be checked in by name without ever registering.
     constraint tickets_status_matches_registration
         check (status = 'checked_in' or (status = 'link_sent') = (registered_at is null)),
-    check (registered_at is null or attendee_id is not null),
+    constraint tickets_registered_has_person
+        check (registered_at is null or attendee_id is not null or is_group),
     check ((status = 'checked_in') = (checked_in_at is not null))
 );
 create index tickets_event_status on tickets (event_id, status);

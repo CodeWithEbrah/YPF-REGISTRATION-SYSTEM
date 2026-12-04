@@ -241,6 +241,31 @@ def send_manual():
     return redirect(url_for("admin.send_page"))
 
 
+@bp.route("/tickets/group", methods=["POST"])
+@login_required()
+def add_group():
+    """A group or company that paid: added by name and registered at once, no link to send."""
+    event = active_event()
+    name = " ".join(request.form.get("name", "").split())
+    if not event:
+        flash("There is no active event. Create one on the Events page first.", "error")
+    elif not name:
+        flash("Please type the group or company name.", "error")
+    else:
+        ticket_id = uuid.uuid4()
+        # The "not exists" stops a double click (or a second staff member) adding the same group twice.
+        added = one(
+            """insert into tickets (id, event_id, name, token_hash, status, registered_at, is_group)
+               select %s, %s, %s, %s, 'registered', now(), true
+                where not exists (select 1 from tickets where event_id = %s and is_group and lower(name) = lower(%s))
+               returning id""",
+            (ticket_id, event["id"], name, hash_token(make_token(ticket_id)), event["id"], name),
+        )
+        flash(f"{name} is registered as a group and is on the guest list." if added
+              else f"{name} is already on the guest list as a group.", "success" if added else "warning")
+    return redirect(url_for("admin.send_page"))
+
+
 @bp.route("/tickets/<uuid:ticket_id>/resend", methods=["POST"])
 @login_required()
 def resend(ticket_id):

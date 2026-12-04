@@ -26,6 +26,7 @@
     </form>
   </section>
 
+  <div>
   <section class="card">
     <div class="card-head"><h2>Guest not in Members</h2></div>
     <p class="muted">For someone who paid for others, add each guest separately with their own email.</p>
@@ -36,6 +37,17 @@
       <button class="btn btn-primary btn-block">{{ icon('send') }}Send link</button>
     </form>
   </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Group or company</h2></div>
+    <p class="muted">For a group or company that paid. They go straight onto the guest list as registered; no link is sent.</p>
+    <form method="post" action="{{ url_for('admin.add_group') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Group or company name <input name="name" required></label>
+      <button class="btn btn-primary btn-block">Add as registered</button>
+    </form>
+  </section>
+  </div>
 </div>
 {% endif %}
 <script src="{{ asset('/admin.js') }}"></script>
