@@ -40,8 +40,10 @@ def feed(code):
                   e.id, e.body, e.status, e.version,
                   extract(epoch from e.updated_at)::float as updated, extract(epoch from e.sent_at)::float as sent
              from p left join qa_entries e
-               -- look back 200 versions: saves can commit out of order, so a lower number may appear after a higher one
-               on e.pad_id = p.id and e.version > %(since)s - 200
+               on e.pad_id = p.id
+              -- saves can commit out of order (a lower number appears after a higher one), so also repeat
+              -- anything changed in the last 2 seconds; the page stores entries by id, so repeats are harmless
+              and (e.version > %(since)s or (%(since)s > 0 and e.updated_at > now() - interval '2 seconds'))
               -- the first load skips removed questions and abandoned drafts
               and (%(since)s > 0 or e.status = 'sent' or (e.status = 'typing' and e.updated_at > now() - interval '30 seconds'))
             order by e.version""",

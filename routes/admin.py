@@ -692,7 +692,7 @@ def qa_screen(pad_id):
 @bp.route("/qa/<int:pad_id>/remove/<int:entry_id>", methods=["POST"])
 @login_required("admin")
 def qa_remove(pad_id, entry_id):
-    run("""update qa_entries set status = 'removed', version = nextval('qa_version')
+    run("""update qa_entries set status = 'removed', version = nextval('qa_version'), updated_at = now()
             where id = %s and pad_id = %s""", (entry_id, pad_id))
     return jsonify(ok=True)
 

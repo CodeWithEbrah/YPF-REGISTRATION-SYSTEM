@@ -17,6 +17,9 @@ bp = Blueprint("auth", __name__)
 DUMMY_HASH = generate_password_hash("not-a-real-password")
 IDLE_LIMIT = 30 * 60  # log out after 30 minutes without activity
 BACKGROUND_ENDPOINTS = {"gate.live_counts"}  # automatic refreshes are not someone using the system
+# The Q&A big screen and moderator controls sit untouched through a whole talk (and phones lock), then must work
+# at the first tap. They still need a valid login (12 hours at most) from an active account.
+NO_IDLE_LOGOUT = {"admin.qa_screen", "admin.qa_display", "admin.qa_remove"}
 
 
 def safe_next(target, fallback="admin.home"):
@@ -39,7 +42,7 @@ def login_required(role=None):
             if "user_id" not in session:
                 return redirect(url_for("auth.login", next=request.path))
             now = time.time()
-            if now - session.get("seen", now) > IDLE_LIMIT:
+            if now - session.get("seen", now) > IDLE_LIMIT and request.endpoint not in NO_IDLE_LOGOUT:
                 session.clear()
                 flash("You were logged out after 30 minutes without activity. Please log in again.", "warning")
                 return redirect(url_for("auth.login", next=request.path))
