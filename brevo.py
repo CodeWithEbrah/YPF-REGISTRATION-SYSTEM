@@ -49,6 +49,23 @@ def save_contact(name, email, phone, list_id=None, timeout=10):
     _post("/contacts", payload, timeout)
 
 
+def add_to_list(people, list_id, timeout=15):
+    """Create or update many contacts and put them on one Brevo list, in ONE request.
+
+    people: list of (email, name, phone). Brevo processes the import in the background;
+    a single bad record (e.g. a phone already used by another contact) is skipped, not the whole batch.
+    """
+    rows = []
+    for email, name, phone in people:
+        attributes = {"FIRSTNAME": name}
+        if phone:
+            attributes["SMS"] = phone
+        rows.append({"email": email, "attributes": attributes})
+    if rows and list_id:
+        _post("/contacts/import", {"jsonBody": rows, "listIds": [list_id],
+                                   "updateExistingContacts": True, "emptyContactsAttributes": False}, timeout)
+
+
 def _template_id(template_env_var):
     template_id = os.environ.get(template_env_var, "")
     if not template_id.isdigit():

@@ -10,11 +10,12 @@ from datetime import date, datetime, timedelta
 
 import psycopg
 import segno
-from flask import Blueprint, Response, abort, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import (Blueprint, Response, abort, current_app, flash, jsonify, redirect, render_template, request, session,
+                   url_for)
 from werkzeug.security import generate_password_hash
 
 from auth import login_required, safe_next
-from brevo import BrevoError, retry_failed_syncs, send_template, send_template_batch
+from brevo import BrevoError, add_to_list, retry_failed_syncs, send_template, send_template_batch
 from db import all_rows, get_db, one, run
 from helpers import (EAT, clean_email, clean_phone, eat, hash_token, image_type, like_pattern, long_date, make_token,
                      mask_phone, one_time_code, parse_members_file, poster_caption, registration_link)
@@ -220,6 +221,7 @@ def bulk_send(event, contacts):
         return (f"{len(created)} tickets were saved but the emails could not be sent: {e}. "
                 "They show as \"Email not sent\" on the Guest list: press Resend there." + note, "error")
     run("update tickets set link_sent_at = now() where id = any(%s)", ([t[0] for t in created],))
+    add_link_recipients_to_list(event, [email for _, _, email in created])
     return f"Links sent to {len(created)} guests." + note, "success" if not skipped else "warning"
 
 
@@ -292,7 +294,23 @@ def email_link(ticket_id, name, email, event):
         return (f"The email to {name} ({email}) could not be sent: {e}. "
                 "The ticket is saved; press Resend on the Guest list page to try again.", "error")
     run("update tickets set link_sent_at = now() where id = %s", (ticket_id,))
+    add_link_recipients_to_list(event, [email])
     return f"Link sent to {name} ({email}).", "success"
+
+
+def add_link_recipients_to_list(event, emails):
+    """Put everyone who was sent a link on the event's Brevo list, registered or not.
+
+    Never raises: the link email already went out, a list update failing must not hide that.
+    """
+    if not event.get("brevo_list_id"):
+        return
+    rows = all_rows("""select t.email, t.name, c.phone from tickets t left join contacts c on c.email = t.email
+                        where t.event_id = %s and t.email = any(%s)""", (event["id"], emails))
+    try:
+        add_to_list([(r["email"], r["name"], r["phone"]) for r in rows], event["brevo_list_id"], timeout=5)
+    except BrevoError as e:
+        current_app.logger.warning("Could not add link recipients to Brevo list: %s", e)
 
 
 @bp.route("/sync/retry", methods=["POST"])
