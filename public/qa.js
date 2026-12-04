@@ -95,7 +95,7 @@ async function poll() {
     if (!data.open && !removeUrl) return closed();
     clockOffset = data.now - Date.now() / 1000;
     for (const e of data.entries) e.status === "removed" ? entries.delete(e.id) : entries.set(e.id, e);
-    if (data.entries.length) lastChange = Date.now();
+    if (data.version > version) lastChange = Date.now();  // the feed repeats recent entries, so count new versions only
     version = data.version;
     if (Date.now() > pendingUntil) { display = data.display || "all"; shown = data.shown; }
     render();

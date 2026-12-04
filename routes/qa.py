@@ -40,7 +40,8 @@ def feed(code):
                   e.id, e.body, e.status, e.version,
                   extract(epoch from e.updated_at)::float as updated, extract(epoch from e.sent_at)::float as sent
              from p left join qa_entries e
-               on e.pad_id = p.id and e.version > %(since)s
+               -- look back 200 versions: saves can commit out of order, so a lower number may appear after a higher one
+               on e.pad_id = p.id and e.version > %(since)s - 200
               -- the first load skips removed questions and abandoned drafts
               and (%(since)s > 0 or e.status = 'sent' or (e.status = 'typing' and e.updated_at > now() - interval '30 seconds'))
             order by e.version""",
@@ -52,7 +53,7 @@ def feed(code):
     if not is_open and session.get("role") != "admin":
         return jsonify(open=False, entries=[], version=0, now=now)
     entries = [{k: r[k] for k in ENTRY_FIELDS} for r in rows if r["id"] is not None]
-    response = jsonify(open=is_open, now=now, version=entries[-1]["version"] if entries else since, entries=entries,
+    response = jsonify(open=is_open, now=now, version=max([since] + [e["version"] for e in entries]), entries=entries,
                        display=rows[0]["display"], shown=rows[0]["shown_entry"])
     # Guests who are up to date all ask for the same address, so Vercel's CDN can answer them for a second without
     # running this code: the cost stays about the same for 20 or 2,000 phones. Never for anyone logged in (their

@@ -253,13 +253,12 @@ def add_group():
         flash("Please type the group or company name.", "error")
     else:
         ticket_id = uuid.uuid4()
-        # The "not exists" stops a double click (or a second staff member) adding the same group twice.
+        # The unique index tickets_one_group_name stops a double click (or a second staff member) adding it twice.
         added = one(
             """insert into tickets (id, event_id, name, token_hash, status, registered_at, is_group)
-               select %s, %s, %s, %s, 'registered', now(), true
-                where not exists (select 1 from tickets where event_id = %s and is_group and lower(name) = lower(%s))
-               returning id""",
-            (ticket_id, event["id"], name, hash_token(make_token(ticket_id)), event["id"], name),
+               values (%s, %s, %s, %s, 'registered', now(), true)
+               on conflict (event_id, lower(name)) where is_group do nothing returning id""",
+            (ticket_id, event["id"], name, hash_token(make_token(ticket_id))),
         )
         flash(f"{name} is registered as a group and is on the guest list." if added
               else f"{name} is already on the guest list as a group.", "success" if added else "warning")
@@ -297,7 +296,10 @@ def create_ticket_and_send(event, name, email):
     if not created:
         return (f"{name} ({email}) already has a link for this event. Nothing new was created. "
                 "Use Resend on the Guest list page if they need the email again.", "warning")
-    return email_link(ticket_id, name, email, event)
+    result = email_link(ticket_id, name, email, event)
+    if result[1] == "success":  # first send only: Resend never waits for Brevo twice
+        add_link_recipients_to_list(event, [email])
+    return result
 
 
 def link_params(ticket_id, name, event):
@@ -319,7 +321,6 @@ def email_link(ticket_id, name, email, event):
         return (f"The email to {name} ({email}) could not be sent: {e}. "
                 "The ticket is saved; press Resend on the Guest list page to try again.", "error")
     run("update tickets set link_sent_at = now() where id = %s", (ticket_id,))
-    add_link_recipients_to_list(event, [email])
     return f"Link sent to {name} ({email}).", "success"
 
 
@@ -756,16 +757,17 @@ def users():
 def events():
     if request.method == "POST":
         action = request.form.get("action")
+        typed_list = request.form.get("brevo_list_id", "").strip()
+        list_id = int(typed_list) if typed_list.isdigit() else None
+        list_ok = not typed_list or typed_list.isdigit()
         if action in ("create", "update"):
             name = " ".join(request.form.get("name", "").split())
             try:
                 event_date = date.fromisoformat(request.form.get("date", ""))
             except ValueError:
                 event_date = None
-            list_id = request.form.get("brevo_list_id", "").strip()
-            values = (name, event_date, request.form.get("venue", "").strip(),
-                      bool(request.form.get("is_test")), int(list_id) if list_id.isdigit() else None)
-            if not name or not event_date or (list_id and not list_id.isdigit()):
+            values = (name, event_date, request.form.get("venue", "").strip(), bool(request.form.get("is_test")), list_id)
+            if not name or not event_date or not list_ok:
                 flash("Please give the event a name and a date. The Brevo list ID must be a number (or empty).", "error")
                 return redirect(url_for("admin.events", edit=request.form.get("event_id") or None))
             if action == "create":
@@ -781,12 +783,10 @@ def events():
                 run("update events set active = true where id = %s", (request.form.get("event_id"),))
             flash("Active event changed. Links for other events stop working until they are active again.", "success")
         elif action == "set_list":
-            list_id = request.form.get("brevo_list_id", "").strip()
-            if list_id and not list_id.isdigit():
+            if not list_ok:
                 flash("The Brevo list ID must be a number.", "error")
             else:
-                run("update events set brevo_list_id = %s where id = %s",
-                    (int(list_id) if list_id else None, request.form.get("event_id")))
+                run("update events set brevo_list_id = %s where id = %s", (list_id, request.form.get("event_id")))
                 flash("Brevo list saved.", "success")
         return redirect(url_for("admin.events"))
     rows = all_rows(

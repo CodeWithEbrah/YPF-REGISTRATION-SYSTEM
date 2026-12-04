@@ -83,6 +83,7 @@ create table tickets (
 );
 create index tickets_event_status on tickets (event_id, status);
 create index tickets_email on tickets (email);
+create unique index tickets_one_group_name on tickets (event_id, lower(name)) where is_group;
 
 -- Permanent record of every check-in and undo.
 create table checkin_log (
