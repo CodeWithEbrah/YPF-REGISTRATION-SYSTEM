@@ -21,6 +21,7 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `helpers.py` | Phone/email cleaning, link tokens, East Africa Time, CSV reading |
 | `routes/register.py` | The public guest page `/register/<token>` |
 | `routes/admin.py` | Admin pages: guests and links, contact import, events, staff accounts |
+| `routes/feedback.py` | The feedback form, its admin results page, and the morning-after thank-you email |
 | `routes/gate.py` | Gate page: search, check in, undo, live count, welcome email, registering on the spot |
 | `templates/` | The HTML pages |
 | `public/` | CSS, JavaScript, `icons.svg` (line icons) and `img/` (YPF logo files), served directly by Vercel |
@@ -43,10 +44,13 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `/admin/print` | Admin | Printable guest list with tick boxes, the backup if the venue internet fails |
 | `/admin/audit` | Admin | Every check-in and undo, with staff name and time |
 | `/admin/users` | Admin | Create staff/admin accounts (the system gives a one-time code), switch them off, reset passwords |
+| `/admin/feedback` | Admin | Feedback results: a summary of every multiple-choice question, each guest's answers, the form link to copy, and a CSV download |
+| `/feedback` | Anyone with the link | The feedback form for the latest event that has taken place. Opens nothing else. One answer per email: sending again replaces it |
 | `/gate/` | Admin, staff | Search by name, Check in, Undo, live count |
 | `/gate/register` | Admin | Register a guest at the gate (unused link, or no ticket / no email) |
 | `/register/<token>` | Guest | Registration form (only with a valid, unused link) |
 | `/cron/daily` | Vercel only | Retries failed Brevo syncs once a day |
+| `/cron/thanks` | Vercel only | Every morning at about 7 AM EAT: the thank-you email for an event held in the last 3 days |
 
 ---
 
@@ -87,6 +91,12 @@ The app connects with the database password only. It does not use any Supabase A
    are checked in. Placeholders: `{{ params.NAME }}` and `{{ params.EVENT }}`.
    Its number is `BREVO_WELCOME_TEMPLATE_ID`. It is sent once per guest per event, never twice.
 
+8. **Thank-you email template:** paste `docs/email-templates/thank-you.html` into a new template.
+   Placeholders: `{{ params.NAME }}`, `{{ params.EVENT }}` and `{{ params.LINK }}` (the feedback form, with the
+   guest's name and email filled in). Its number is `BREVO_THANKS_TEMPLATE_ID`. Every checked-in guest with an email
+   gets it once, at about 7 AM the morning after the event (Vercel's free plan runs it some time between 7:00 and 7:59).
+   An event that ended more than 3 days ago is never emailed, so adding the template late does not surprise anyone.
+
 Free plan limit: 300 emails per day (links and welcome emails together).
 
 ## 3. Vercel (hosting)
@@ -110,6 +120,7 @@ Free plan limit: 300 emails per day (links and welcome emails together).
 | `BREVO_API_KEY` | Brevo API key |
 | `BREVO_LINK_TEMPLATE_ID` | Number of the Brevo link email template |
 | `BREVO_WELCOME_TEMPLATE_ID` | Number of the Brevo welcome email template |
+| `BREVO_THANKS_TEMPLATE_ID` | Number of the Brevo thank-you email template (empty = none sent) |
 | `BASE_URL` | `https://register.ypfkenya.org` |
 | `CRON_SECRET` | Another random string (protects the daily Brevo retry) |
 

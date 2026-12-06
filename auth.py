@@ -80,7 +80,7 @@ def csrf_token():
 
 def check_csrf():
     """Runs before every request. Only logged-in POSTs need the check (guest pages are protected by their link)."""
-    if request.method == "POST" and "user_id" in session and request.blueprint not in ("register", "qa"):
+    if request.method == "POST" and "user_id" in session and request.blueprint not in ("register", "qa", "feedback"):
         sent = request.form.get("csrf") or request.headers.get("X-CSRF", "")
         if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
             abort(400, "This form has expired. Please go back, refresh the page and try again.")

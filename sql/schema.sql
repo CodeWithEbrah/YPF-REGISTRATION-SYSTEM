@@ -70,6 +70,7 @@ create table tickets (
     checked_in_by   text,
     welcome_sent_at timestamptz,
     is_group        boolean not null default false,  -- a paid group or company, added by name only
+    thanks_sent_at  timestamptz,                     -- the thank-you email the morning after the event
     created_at      timestamptz not null default now(),
     unique (event_id, email),               -- one ticket per email per event
     unique (event_id, attendee_id),         -- one ticket per person per event
@@ -168,6 +169,17 @@ create table poster_makes (
 create unique index poster_makes_once on poster_makes (visitor, lower(name));
 create index poster_makes_event on poster_makes (event_id, made_at);
 
+-- Feedback form (/feedback): one answer per email per event; sending again replaces it.
+create table event_feedback (
+    id           bigint generated always as identity primary key,
+    event_id     bigint not null references events (id) on delete cascade,
+    name         text not null,
+    email        text not null check (email = lower(trim(email))),
+    answers      jsonb not null,           -- {question key: answer}; the questions are listed in routes/feedback.py
+    submitted_at timestamptz not null default now(),
+    unique (event_id, email)
+);
+
 -- The app connects with the database password, so Supabase's public API should not see these tables.
 alter table users       enable row level security;
 alter table events      enable row level security;
@@ -181,3 +193,4 @@ alter table qa_pads       enable row level security;
 alter table qa_entries    enable row level security;
 alter table poster_visits enable row level security;
 alter table poster_makes  enable row level security;
+alter table event_feedback enable row level security;

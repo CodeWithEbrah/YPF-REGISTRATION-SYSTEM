@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% set active = 'feedback' %}
+{% block title %}Feedback – YPF Events{% endblock %}
+{% block heading %}Feedback{% endblock %}
+{% block sub %}What guests said after the event. Only admins can see this page.{% endblock %}
+{% block body %}
+{% if not event %}
+<div class="card empty-state"><p>There are no events yet.</p></div>
+{% else %}
+<section class="card">
+  <form method="get" class="poster-pick">
+    <label class="grow">Event
+      <select name="event">
+        {% for e in events %}
+        <option value="{{ e.id }}" {{ 'selected' if e.id == event.id }}>{{ e.name }} – {{ e.date.strftime('%d %b %Y') }} · {{ e.responses }} response{{ '' if e.responses == 1 else 's' }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn">Open</button>
+  </form>
+  {% if is_form_event %}
+  <h2 class="fb-link-head">Feedback form link</h2>
+  <div class="poster-link">
+    <input value="{{ link }}" readonly aria-label="Feedback form link">
+    <button class="btn btn-primary" type="button" data-copy="{{ link }}">{{ icon('file-text') }}Copy link</button>
+    <a class="btn" href="{{ link }}" target="_blank" rel="noopener">Open</a>
+  </div>
+  <p class="hint">Anyone with this link can fill in the form; nothing else in the system opens from it.
+    Sending the form again with the same email replaces that person's earlier answers.</p>
+  {% else %}
+  <p class="hint">The feedback link always opens the form for the latest event that has taken place, so it is not open for this one.</p>
+  {% endif %}
+</section>
+
+<div class="stats">
+  <div class="stat">
+    <span class="stat-icon">{{ icon('message') }}</span>
+    <div><p class="stat-label">Responses</p><p class="stat-value">{{ rows|length }}</p>
+      <p class="stat-sub">{% if thanks.attended %}from {{ thanks.attended }} checked-in guests with an email{% else %}&nbsp;{% endif %}</p></div>
+  </div>
+  <div class="stat">
+    <span class="stat-icon">{{ icon('mail') }}</span>
+    <div><p class="stat-label">Thank-you emails sent</p><p class="stat-value">{{ thanks.sent }}</p>
+      <p class="stat-sub">{% if thanks.sent < thanks.attended %}Sent automatically at about 7 AM, within 3 days after the event{% else %}to every checked-in guest with an email{% endif %}</p></div>
+  </div>
+</div>
+
+{% if rows %}
+<section class="card">
+  <div class="card-head">
+    <h2>Summary</h2>
+    <a class="btn btn-sm" href="{{ url_for('feedback.export', event=event.id) }}">{{ icon('download') }}Download CSV</a>
+  </div>
+  <div class="fb-summary">
+    {% for s in summary %}
+    <div class="fb-summary-q">
+      <h3>{{ s.q.label }}</h3>
+      <p class="muted">{{ s.answered }} answered{{ ' · more than one choice allowed' if s.q.kind == 'multi' }}</p>
+      {% for option, count, pct in s.counts %}
+      <div class="fb-bar">
+        <span class="fb-bar-label">{{ option }}</span>
+        <span class="progress"><span style="width: {{ pct }}%"></span></span>
+        <span class="fb-bar-n">{{ count }} <small>{{ pct }}%</small></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
+  <h2>All responses</h2>
+  {% for r in rows %}
+  <details class="fb-response">
+    <summary>
+      <b>{{ r.name }}</b> <span class="muted">{{ r.email }}</span>
+      {% if r.answers.overall %}<span class="pill pill-checked_in">{{ r.answers.overall }}</span>{% endif %}
+      <span class="muted nowrap fb-when">{{ r.submitted_at|eat }}</span>
+    </summary>
+    <dl>
+      {% for q in questions if r.answers.get(q.key) %}
+      <dt>{{ q.label }}</dt>
+      <dd>{% if q.kind == 'multi' %}{{ r.answers[q.key]|join(', ') }}{% if r.answers.focus_other %} ({{ r.answers.focus_other }}){% endif %}{% else %}{{ r.answers[q.key] }}{% endif %}</dd>
+      {% endfor %}
+    </dl>
+  </details>
+  {% endfor %}
+</section>
+{% else %}
+<div class="card empty-state"><p>No responses yet. They appear here as soon as guests send the form.</p></div>
+{% endif %}
+{% endif %}
+{% endblock %}

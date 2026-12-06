@@ -5,7 +5,8 @@
     "app.py": { "maxDuration": 60 }
   },
   "crons": [
-    { "path": "/cron/daily", "schedule": "0 3 * * *" }
+    { "path": "/cron/daily", "schedule": "0 3 * * *" },
+    { "path": "/cron/thanks", "schedule": "0 4 * * *" }
   ],
   "headers": [
     {

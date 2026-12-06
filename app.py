@@ -15,6 +15,7 @@ from brevo import retry_failed_syncs
 from db import close_db, run
 from helpers import EAT, eat, load_env_file, mask_phone, message
 from routes.admin import bp as admin_bp
+from routes.feedback import bp as feedback_bp, send_thanks
 from routes.gate import bp as gate_bp
 from routes.qa import bp as qa_bp
 from routes.register import bp as register_bp
@@ -88,6 +89,7 @@ app.register_blueprint(register_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(gate_bp)
 app.register_blueprint(qa_bp)
+app.register_blueprint(feedback_bp)
 
 
 @app.route("/")
@@ -97,15 +99,26 @@ def home():
     return redirect(url_for("admin.home"))
 
 
-@app.route("/cron/daily")
-def cron_daily():
-    """Run once a day by Vercel Cron (see vercel.json): retry failed Brevo syncs and tidy up."""
+def check_cron_secret():
     secret = os.environ.get("CRON_SECRET")
     if not secret or not secrets.compare_digest(request.headers.get("Authorization", ""), f"Bearer {secret}"):
         abort(401)
+
+
+@app.route("/cron/daily")
+def cron_daily():
+    """Run once a day by Vercel Cron (see vercel.json): retry failed Brevo syncs and tidy up."""
+    check_cron_secret()
     run("delete from rate_limits where window_start < now() - interval '1 day'")  # first: quick and always done
     synced, tried = retry_failed_syncs()
     return {"brevo_synced": synced, "brevo_tried": tried}
+
+
+@app.route("/cron/thanks")
+def cron_thanks():
+    """Run every morning at 7 AM EAT by Vercel Cron: the thank-you email for an event held in the last 3 days."""
+    check_cron_secret()
+    return {"thanks_sent": send_thanks()}
 
 
 ERRORS = {

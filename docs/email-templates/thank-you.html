@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thank you for joining us at {{ params.EVENT }}</title>
+</head>
+<!-- YPF thank-you email, sent automatically at about 7 AM the morning after the event to every checked-in guest
+     with an email address. Paste into Brevo: Templates → New template → "Paste your code".
+     Suggested subject: Thank you for joining us, {{ params.NAME }}
+     Placeholders filled in by the system: {{ params.NAME }}, {{ params.EVENT }} and {{ params.LINK }}
+     (the feedback form, with the guest's name and email already filled in). -->
+<body style="margin:0; padding:0; background-color:#f3f7f1;">
+  <!-- Hidden preview text shown next to the subject in the inbox -->
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
+    Thank you for being part of {{ params.EVENT }}. Tell us how it went in 3 minutes.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f7f1;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"
+               style="width:100%; max-width:600px; background-color:#ffffff; border-radius:14px; overflow:hidden; border:1px solid #e3e9e0;">
+
+          <!-- Logo -->
+          <tr>
+            <td align="center" style="padding:32px 24px 24px 24px;">
+              <img src="https://ypfkenya.org/assets/img/cropped-cropped-YPF-Logo-1-1.png" width="200" alt="Young Professionals Forum"
+                   style="display:block; width:200px; max-width:70%; height:auto; border:0;">
+            </td>
+          </tr>
+
+          <!-- Green banner -->
+          <tr>
+            <td align="center" bgcolor="#0f2a1b" style="background-color:#0f2a1b; padding:36px 28px;">
+              <p style="margin:0 0 12px 0; font-family:Arial, Helvetica, sans-serif; font-size:12px; font-weight:bold; letter-spacing:2px; text-transform:uppercase; color:#9bd53a;">
+                Thank you for coming
+              </p>
+              <h1 style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:28px; line-height:36px; font-weight:bold; color:#ffffff;">
+                It was a pleasure to host you
+              </h1>
+              <p style="margin:12px 0 0 0; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:24px; color:#cfe0d4;">
+                at {{ params.EVENT }}
+              </p>
+            </td>
+          </tr>
+
+          <!-- Message -->
+          <tr>
+            <td style="padding:32px 36px 8px 36px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#15241b;">
+              <p style="margin:0 0 16px 0;">Dear {{ params.NAME }},</p>
+              <p style="margin:0 0 16px 0;">
+                Thank you for joining us. Your presence, your conversations and your energy made the evening what
+                it was, and we are grateful you chose to spend it with the Young Professionals Forum.
+              </p>
+              <p style="margin:0 0 24px 0;">
+                We hope you left with new connections, fresh ideas and good memories of the launch of
+                <strong>Scaling the Summit</strong>, the second edition of the YPF Magazine.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Feedback request -->
+          <tr>
+            <td style="padding:0 36px 8px 36px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="background-color:#f3f7f1; border-radius:12px;">
+                <tr>
+                  <td style="padding:24px 24px 26px 24px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:23px; color:#15241b;">
+                    <p style="margin:0 0 6px 0; font-size:12px; font-weight:bold; letter-spacing:2px; text-transform:uppercase; color:#3f9a2b;">
+                      We would value your feedback
+                    </p>
+                    <p style="margin:0 0 8px 0; font-size:20px; line-height:27px; font-weight:bold; color:#0f2a1b;">
+                      How did we do?
+                    </p>
+                    <p style="margin:0 0 20px 0;">
+                      Tell us what you enjoyed, what we can do better and what you would like at our next gathering.
+                      It takes about 3 minutes, and every answer is read by the team.
+                    </p>
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="#3f9a2b" style="border-radius:10px; background-color:#3f9a2b;">
+                          <a href="{{ params.LINK }}" target="_blank"
+                             style="display:inline-block; padding:15px 32px; font-family:Arial, Helvetica, sans-serif; font-size:16px; font-weight:bold; color:#ffffff; text-decoration:none; border-radius:10px;">
+                            Share your feedback
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Plain link, for when the button does not work -->
+          <tr>
+            <td align="center" style="padding:14px 36px 8px 36px; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px; color:#6b7b70;">
+              If the button does not work, open
+              <a href="https://register.ypfkenya.org/feedback" target="_blank" style="color:#2f7a1f;">register.ypfkenya.org/feedback</a>
+            </td>
+          </tr>
+
+          <!-- Sign-off -->
+          <tr>
+            <td style="padding:24px 36px 36px 36px; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:26px; color:#15241b;">
+              <p style="margin:0 0 16px 0;">We look forward to seeing you at the next one.</p>
+              <p style="margin:0;">With gratitude,</p>
+              <p style="margin:0; font-weight:bold;">The YPF Team</p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" bgcolor="#0f2a1b" style="background-color:#0f2a1b; padding:22px 28px;">
+              <p style="margin:0 0 6px 0; font-family:Arial, Helvetica, sans-serif; font-size:14px; font-weight:bold; color:#ffffff;">
+                Young Professionals Forum Kenya
+              </p>
+              <p style="margin:0; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#9fb5a6;">
+                <a href="https://ypfkenya.org" target="_blank" style="color:#9fb5a6;">ypfkenya.org</a><br>
+                You received this email because you attended {{ params.EVENT }}.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

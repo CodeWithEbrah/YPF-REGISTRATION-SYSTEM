@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% set bare = true %}
+{% block title %}Feedback – {{ event.name }}{% endblock %}
+{% block plain %}
+<div class="card form-card feedback-form">
+  <p class="eyebrow">Event feedback</p>
+  <h1>{{ event.name }}</h1>
+  <div class="event-meta">
+    <span>{{ icon('calendar') }}{{ event.date.strftime('%A %d %B %Y') }}</span>
+    {% if event.venue %}<span>{{ icon('map-pin') }}{{ event.venue }}</span>{% endif %}
+  </div>
+  <p class="fb-intro">Thank you for joining us. Please take about 3 minutes to tell us how it went: your answers
+    shape the next Young Professionals Forum gathering. Questions marked <span class="req">*</span> are required.</p>
+
+  {% if errors %}<div class="flash error">{{ icon('alert') }}<span>Some answers need another look. Please see the notes below.</span></div>{% endif %}
+
+  <form method="post" data-once novalidate>
+    <fieldset class="fb-section">
+      <legend>About you</legend>
+      <label>Full name <span class="req">*</span>
+        <input name="name" value="{{ name }}" autocomplete="name" maxlength="100" required>
+      </label>
+      {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+      <label>Email <span class="req">*</span>
+        <input name="email" type="email" value="{{ email }}" autocomplete="email" maxlength="254" required>
+      </label>
+      {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
+      {# Hidden from people; robots fill it in and are ignored. #}
+      <label class="fb-trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+    </fieldset>
+
+    {% set n = namespace(i=0) %}
+    {% for title, questions in sections %}
+    <fieldset class="fb-section">
+      <legend>{{ title }}</legend>
+      {% for q in questions %}
+      {% set n.i = n.i + 1 %}
+      {% set answer = answers.get(q.key) %}
+      <div class="fb-q{{ ' has-error' if errors.get(q.key) }}">
+        {% if q.kind in ('choice', 'multi') %}
+        <fieldset>
+          <legend><span class="fb-num">{{ n.i }}.</span> {{ q.label }}{% if q.required %} <span class="req">*</span>{% endif %}</legend>
+          {% if q.hint %}<p class="hint">{{ q.hint }}</p>{% endif %}
+          <div class="choices{{ ' choices-list' if q.kind == 'multi' }}">
+            {% for o in q.options %}
+            <label class="choice">
+              <input type="{{ 'checkbox' if q.kind == 'multi' else 'radio' }}" name="{{ q.key }}" value="{{ o }}"
+                     {{ 'checked' if (o in (answer or []) if q.kind == 'multi' else o == answer) }}>
+              <span>{{ o }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {% if q.kind == 'multi' %}
+          <label class="fb-other">If other, please say which
+            <input name="{{ q.key }}_other" value="{{ answers.get(q.key ~ '_other', '') }}" maxlength="200">
+          </label>
+          {% endif %}
+        </fieldset>
+        {% else %}
+        <label><span class="fb-num">{{ n.i }}.</span> {{ q.label }}
+          {% if q.kind == 'short' %}
+          <input name="{{ q.key }}" value="{{ answer or '' }}" maxlength="200">
+          {% else %}
+          <textarea name="{{ q.key }}" rows="4" maxlength="2000">{{ answer or '' }}</textarea>
+          {% endif %}
+        </label>
+        {% endif %}
+        {% if errors.get(q.key) %}<p class="field-error">{{ errors.get(q.key) }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+
+    <button class="btn btn-primary btn-block btn-lg">{{ icon('send') }}Send feedback</button>
+    <p class="hint fb-privacy">Your answers are read only by the YPF events team.</p>
+  </form>
+</div>
+{% endblock %}

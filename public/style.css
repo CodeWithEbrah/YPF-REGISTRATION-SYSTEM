@@ -563,6 +563,63 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .print-status.registered { color: var(--text); }
 .print-status.link_sent { color: var(--muted); border-style: dashed; }
 .tickbox { display: inline-block; width: 16px; height: 16px; border: 1.5px solid var(--text); border-radius: 3px; vertical-align: middle; }
+
+/* Guest: feedback form */
+.plain-main:has(.feedback-form) { max-width: 640px; }
+.feedback-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fb-intro { margin: 0 0 20px; color: var(--muted); line-height: 1.55; }
+.req { color: var(--red); }
+.fb-section { padding-top: 22px !important; margin-top: 6px !important; border-top: 1px solid var(--line) !important; }
+.fb-section > legend { float: left; width: 100%; margin-bottom: 16px; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--green); }
+.fb-section > legend + * { clear: both; }
+.fb-q { margin-bottom: 22px; }
+.fb-q legend, .fb-q > label { font-weight: 600; font-size: .95rem; line-height: 1.4; margin-bottom: 10px; padding: 0; }
+.fb-q > label { margin-bottom: 0; }
+.fb-q legend + .hint { margin: -4px 0 10px; }
+.fb-num { color: var(--muted); font-weight: 700; }
+.fb-q .field-error { margin: 8px 0 0; }
+.fb-q.has-error .choice span { border-color: #f0c4bf; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices-list { flex-direction: column; }
+.choice { margin: 0; font-weight: 500; position: relative; }
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.choice span {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: 1px solid #d5ddd2; border-radius: 99px;
+  background: #fff; cursor: pointer; font-size: .9rem; transition: background .15s, border-color .15s, color .15s;
+}
+.choices-list .choice span { border-radius: 10px; padding: 11px 14px; }
+.choices-list .choice span::before {
+  content: ""; width: 18px; height: 18px; flex: none; border: 1.5px solid #b9c6b4; border-radius: 5px; background: #fff center / 12px no-repeat;
+}
+.choices-list .choice input:checked + span::before {
+  border-color: var(--green); background-color: var(--green);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
+}
+.choice span:hover { border-color: var(--green); background: var(--tint-2); }
+.choice input:checked + span { border-color: var(--green); background: var(--tint); color: var(--green-dark); font-weight: 600; }
+.choice input:focus-visible + span { box-shadow: 0 0 0 4px rgba(63, 154, 43, .2); }
+.fb-other { margin: 12px 0 0; font-weight: 500; font-size: .85rem; color: var(--muted); }
+.fb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.fb-privacy { margin: 12px 0 0; text-align: center; }
+
+/* Admin: feedback results */
+.fb-link-head { margin: 22px 0 10px; }
+.fb-link-head + .poster-link + .hint { margin-top: 10px; }
+.fb-summary { display: grid; gap: 26px; }
+@media (min-width: 900px) { .fb-summary { grid-template-columns: 1fr 1fr; gap: 28px 40px; } }
+.fb-summary-q h3 { font-size: .95rem; }
+.fb-summary-q > p { margin: 2px 0 12px; font-size: .8rem; }
+.fb-bar { display: grid; grid-template-columns: minmax(0, 11rem) 1fr 4.5rem; gap: 12px; align-items: center; margin-bottom: 8px; font-size: .85rem; }
+.fb-bar .progress { margin: 0; }
+.fb-bar-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fb-bar-n small { display: inline; font-weight: 500; }
+.fb-response { border-top: 1px solid var(--line); }
+.fb-response summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px 4px; cursor: pointer; }
+.fb-when { margin-left: auto; font-size: .82rem; }
+.fb-response dl { margin: 0 0 16px; padding: 14px 16px; border-radius: 10px; background: var(--tint-2); }
+.fb-response dt { font-size: .8rem; font-weight: 600; color: var(--muted); }
+.fb-response dd { margin: 2px 0 12px; white-space: pre-line; }
+.fb-response dd:last-child { margin-bottom: 0; }
 @media print {
   @page { margin: 12mm; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }  /* keep the row stripes on paper */
