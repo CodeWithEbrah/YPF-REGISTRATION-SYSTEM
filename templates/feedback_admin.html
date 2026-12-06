@@ -69,7 +69,25 @@
 </section>
 
 <section class="card">
+  <h2>Written answers</h2>
+  <div class="fb-written">
+    {% for w in written %}
+    <div class="fb-written-q">
+      <h3>{{ w.q.label }}</h3>
+      <p class="muted">{{ w.answers|length }} answer{{ '' if w.answers|length == 1 else 's' }}</p>
+      {% for name, text in w.answers %}
+      <blockquote><p>{{ text }}</p><cite>{{ name }}</cite></blockquote>
+      {% else %}
+      <p class="muted fb-none">No answers yet.</p>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card">
   <h2>All responses</h2>
+  <p class="muted fb-tip">Click a name to see everything that person answered.</p>
   {% for r in rows %}
   <details class="fb-response">
     <summary>

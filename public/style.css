@@ -615,6 +615,14 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .fb-bar .progress { margin: 0; }
 .fb-bar-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .fb-bar-n small { display: inline; font-weight: 500; }
+.fb-written { display: grid; gap: 26px; margin-top: 14px; }
+.fb-written-q h3 { font-size: .95rem; }
+.fb-written-q > .muted { margin: 2px 0 10px; font-size: .8rem; }
+.fb-written-q blockquote { margin: 0 0 8px; padding: 12px 16px; border-left: 3px solid var(--green); border-radius: 0 10px 10px 0; background: var(--tint-2); }
+.fb-written-q blockquote p { margin: 0; white-space: pre-line; }
+.fb-written-q cite { display: block; margin-top: 6px; font-style: normal; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.fb-none { margin: 0; font-size: .85rem; }
+.fb-tip { margin: 4px 0 8px; font-size: .85rem; }
 .fb-response { border-top: 1px solid var(--line); }
 .fb-response summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px 4px; cursor: pointer; }
 .fb-when { margin-left: auto; font-size: .82rem; }

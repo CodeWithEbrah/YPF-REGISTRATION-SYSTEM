@@ -208,6 +208,12 @@ def results():
             answered = sum(1 for r in rows if r["answers"].get(q["key"]))
             summary.append({"q": q, "answered": answered,
                             "counts": [(o, n, round(100 * n / answered) if answered else 0) for o, n in counts.items()]})
+    # Each written question with everyone's answer to it, so they can be read side by side.
+    written = [{"q": q, "answers": [(r["name"], r["answers"][q["key"]]) for r in rows if r["answers"].get(q["key"])]}
+               for q in QUESTIONS if q["kind"] in ("short", "long")]
+    others = [(r["name"], r["answers"]["focus_other"]) for r in rows if r["answers"].get("focus_other")]
+    if others:
+        written.append({"q": {"label": "Other areas to focus on (from “Other”)"}, "answers": others})
     thanks = one("""select count(*) filter (where thanks_sent_at is not null) as sent,
                            count(*) filter (where status = 'checked_in' and not is_group
                                               and coalesce(t.email, a.email) is not null) as attended
@@ -215,7 +221,7 @@ def results():
                  (event["id"],))
     events = all_rows("""select e.id, e.name, e.date, count(f.id) as responses from events e
                            left join event_feedback f on f.event_id = e.id group by e.id order by e.date desc""")
-    return render_template("feedback_admin.html", event=event, events=events, rows=rows, summary=summary,
+    return render_template("feedback_admin.html", event=event, events=events, rows=rows, summary=summary, written=written,
                            questions=QUESTIONS, thanks=thanks, link=feedback_link(),
                            is_form_event=(feedback_event() or {}).get("id") == event["id"])
 
