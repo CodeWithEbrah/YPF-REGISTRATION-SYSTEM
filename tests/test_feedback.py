@@ -40,3 +40,9 @@ def test_other_text_kept_only_with_other_ticked():
 def test_question_keys_are_unique():
     keys = [q["key"] for q in QUESTIONS]
     assert len(keys) == len(set(keys))
+
+
+def test_name_match_ignores_spacing_and_capitals():
+    from routes.feedback import same_name
+    assert same_name("Abraham  Kitavi", " abraham kitavi")
+    assert not same_name("Abraham Kitavi", "Abraham K")

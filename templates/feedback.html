@@ -14,7 +14,8 @@
 
   {% if errors %}<div class="flash error">{{ icon('alert') }}<span>Some answers need another look. Please see the notes below.</span></div>{% endif %}
 
-  <form method="post" data-once novalidate>
+  <form method="post" data-once novalidate id="fb-form" data-find="{{ url_for('feedback.find') }}">
+    <input type="hidden" name="editing" value="{{ editing or '' }}">
     <fieldset class="fb-section">
       <legend>About you</legend>
       <label>Full name <span class="req">*</span>
@@ -25,6 +26,9 @@
         <input name="email" type="email" value="{{ email }}" autocomplete="email" maxlength="254" required>
       </label>
       {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
+      <div class="flash success fb-notice" id="fb-notice" {% if not editing %}hidden{% endif %}>{{ icon('check-circle') }}<span>
+        You already sent your feedback{% if editing %} on {{ editing }}{% endif %}. Your answers are filled in below:
+        change anything you like and press <b>Save changes</b>.</span></div>
       {# Hidden from people; robots fill it in and are ignored. #}
       <label class="fb-trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
     </fieldset>
@@ -71,8 +75,9 @@
     </fieldset>
     {% endfor %}
 
-    <button class="btn btn-primary btn-block btn-lg">{{ icon('send') }}Send feedback</button>
+    <button class="btn btn-primary btn-block btn-lg" id="fb-submit">{{ icon('send') }}<span>{{ 'Save changes' if editing else 'Send feedback' }}</span></button>
     <p class="hint fb-privacy">Your answers are read only by the YPF events team.</p>
   </form>
 </div>
+<script src="{{ asset('/feedback.js') }}" defer></script>
 {% endblock %}

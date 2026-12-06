@@ -101,32 +101,81 @@ def feedback_link(name="", email=""):
     return f"{base}?{urlencode({'name': name, 'email': email})}" if email else base
 
 
+SAVED_AT = "%d %b at %I:%M %p"
+NAME_MISMATCH = ("Feedback from this email has already been sent under another name. "
+                 "Enter the same full name you used before to see and change your answers.")
+
+
+def same_name(a, b):
+    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
+
+
+def earlier_response(event_id, name, email):
+    """A person's earlier answers. Returns (status, row): status is none, found or name_mismatch.
+    Name and email together open them, so nobody can read or replace another person's answers with an email alone."""
+    email = clean_email(email)
+    row = one("select name, answers, submitted_at from event_feedback where event_id = %s and email = %s",
+              (event_id, email)) if email else None
+    if not row:
+        return "none", None
+    return ("found", row) if same_name(row["name"], name) else ("name_mismatch", None)
+
+
 @bp.route("/feedback", methods=["GET", "POST"])
 def form_page():
     event = feedback_event()
     if not event:
         return message("Feedback is not open", "There is no event to give feedback on yet.", ok=False)
     name, email, answers, errors = request.args.get("name", ""), request.args.get("email", ""), {}, {}
+    editing = None  # when the person already sent the form: the time they last saved it
+    if request.method == "GET" and email:  # the link in the thank-you email carries name and email
+        _, row = earlier_response(event["id"], name, email)
+        if row:
+            answers, editing = row["answers"], eat(row["submitted_at"], SAVED_AT)
     if request.method == "POST":
         if over_limit({"feedback:" + client_ip(): 30}):  # a whole office may share one network
             return message("Too many attempts", "Please wait 10 minutes and try again.", 429)
         if request.form.get("website"):  # a hidden field only robots fill in
-            return thank_you()
+            return thank_you(False)
         name, email, answers, errors = clean_feedback(request.form)
         if not errors:
-            run("""insert into event_feedback (event_id, name, email, answers) values (%s, %s, %s, %s)
-                   on conflict (event_id, email) do update
-                      set name = excluded.name, answers = excluded.answers, submitted_at = now()""",
-                (event["id"], name, email, json.dumps(answers)))
-            return thank_you()
-        email = request.form.get("email", "")  # show what was typed, even if it is not valid
+            # One response per email: a new one is added, the same person's earlier one is changed, and someone
+            # else's (same email, another name) is left alone. One statement, so two quick presses can't add two.
+            saved = one("""insert into event_feedback (event_id, name, email, answers) values (%s, %s, %s, %s)
+                           on conflict (event_id, email) do update
+                              set name = excluded.name, answers = excluded.answers, submitted_at = now()
+                            where lower(event_feedback.name) = lower(excluded.name)
+                        returning (xmax <> 0) as changed""",  # xmax is set when an existing row was updated
+                        (event["id"], name, email, json.dumps(answers)))
+            if saved:
+                return thank_you(saved["changed"])
+            errors["name"] = NAME_MISMATCH
+        else:
+            email = request.form.get("email", "")  # show what was typed, even if it is not valid
+        editing = request.form.get("editing") or None
     return render_template("feedback.html", event=event, sections=SECTIONS, name=name, email=email,
-                           answers=answers, errors=errors), (400 if errors else 200)
+                           answers=answers, errors=errors, editing=editing), (400 if errors else 200)
 
 
-def thank_you():
+@bp.route("/feedback/find")
+def find():
+    """Called by the form once name and email are typed: the person's earlier answers, if they already sent it."""
+    event = feedback_event() or abort(404)
+    if over_limit({"feedback-find:" + client_ip(): 100}):
+        return {"status": "none"}
+    status, row = earlier_response(event["id"], request.args.get("name", ""), request.args.get("email", ""))
+    if not row:
+        return {"status": status}
+    return {"status": status, "answers": row["answers"], "saved": eat(row["submitted_at"], SAVED_AT)}
+
+
+def thank_you(changed):
+    if changed:
+        return message("Your changes are saved",
+                       "Thank you. Your updated answers have replaced the ones you sent before.")
     return message("Thank you for your feedback!",
-                   "Your answers have been sent to the YPF team. They help us make the next gathering even better.")
+                   "Your answers have been sent to the YPF team. They help us make the next gathering even better. "
+                   "To change them later, open the form again and enter the same name and email.")
 
 
 # --- Admin: results ---

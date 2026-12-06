@@ -601,6 +601,8 @@ textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4p
 .fb-other { margin: 12px 0 0; font-weight: 500; font-size: .85rem; color: var(--muted); }
 .fb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .fb-privacy { margin: 12px 0 0; text-align: center; }
+.fb-notice { margin: 4px 0 18px; }
+.fb-notice[hidden] { display: none; }
 
 /* Admin: feedback results */
 .fb-link-head { margin: 22px 0 10px; }
