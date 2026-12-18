@@ -98,6 +98,51 @@
     </section>
   </div>
 </form>
+
+<section class="card" id="history">
+  <div class="card-head"><h2>Sent emails</h2>{% if history %}<span class="muted small-note">Last {{ history|length }}, newest first</span>{% endif %}</div>
+  {% if history is none %}
+  <p class="muted">The history is not set up yet. Run <b>sql/migrations/012_email_sends.sql</b> in Supabase → SQL Editor.</p>
+  {% elif not history %}
+  <p class="muted">Nothing sent from this page yet.</p>
+  {% else %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>When</th><th>Subject</th><th>Recipients</th><th>From</th><th>Sent by</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+    <tr>
+      <td class="nowrap">
+        {{ h.sent_at|eat('%d %b %Y, %H:%M') }}
+        {% if h.scheduled_for %}<br>
+          {% if h.scheduled_for > now() %}<span class="pill pill-link_sent">{{ icon('clock') }}Goes out {{ h.scheduled_for|eat('%d %b, %H:%M') }}</span>
+          {% else %}<span class="pill">Scheduled for {{ h.scheduled_for|eat('%d %b, %H:%M') }}</span>{% endif %}
+        {% endif %}
+      </td>
+      <td><a href="{{ url_for('bulk_email.view_sent', send_id=h.id) }}" target="_blank">{{ h.subject }}</a></td>
+      <td>
+        {% if h.campaign_id %}
+          <b>{{ h.list_name or 'Brevo list' }}</b>{% if h.list_count is not none %} ({{ h.list_count }} contacts){% endif %}
+          <br><span class="muted small-note">Campaign {{ h.campaign_id }}</span>
+        {% endif %}
+        {% if h.typed_emails %}
+          {% if h.campaign_id %}<br>{% endif %}
+          {% if h.typed_emails|length <= 3 %}{{ h.typed_emails|join(', ') }}
+          {% else %}
+          <details><summary>{{ h.typed_emails|length }} typed-in addresses</summary>{{ h.typed_emails|join(', ') }}</details>
+          {% endif %}
+        {% endif %}
+      </td>
+      <td class="small-note">{{ h.sender }}</td>
+      <td class="nowrap">{{ h.sent_by }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint" style="margin-top:12px">Click a subject to see the email as it was sent. Brevo → Campaigns shows opens and clicks for list sends.</p>
+  {% endif %}
+</section>
 <script src="{{ asset('/email.js') }}"></script>
 {% endif %}
 {% endblock %}

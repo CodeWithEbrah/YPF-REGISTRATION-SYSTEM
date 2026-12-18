@@ -4,15 +4,17 @@ without building a template and campaign by hand in Brevo.
 Sending to a list creates a Brevo campaign and sends it at once, so Brevo leaves out people who unsubscribed and
 the campaign shows in Brevo's reports. Typed-in addresses are sent as individual emails (nobody sees the others).
 """
+import json
+import logging
 import re
 from datetime import datetime, timedelta
 
-from flask import Blueprint, flash, make_response, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, session, url_for
 from markupsafe import Markup, escape
 
 from auth import login_required
 from brevo import BrevoError, contact_lists, send_campaign, send_html, senders
-from db import one
+from db import all_rows, one, run
 from helpers import EAT, clean_email, long_date
 
 bp = Blueprint("bulk_email", __name__, url_prefix="/admin/email")
@@ -170,7 +172,41 @@ def show_page(f, status=200):
         f["sender_id"] = str((default or (sender_list[0] if sender_list else {})).get("id", ""))
     me = one("select email from users where id = %s", (session["user_id"],))
     return render_template("bulk_email.html", f=f, senders=sender_list, lists=lists, my_email=me["email"],
-                           templates=premade_templates()), status
+                           templates=premade_templates(), history=history()), status
+
+
+def history():
+    """The last 100 sends, newest first. None when the table is missing (migration 012 not run yet)."""
+    try:
+        return all_rows(
+            """select id, sent_at, sent_by, sender, subject, list_name, list_count, typed_emails, scheduled_for,
+                      campaign_id
+                 from email_sends order by sent_at desc limit 100""")
+    except Exception:
+        logging.exception("Could not read email_sends")
+        return None
+
+
+def log_send(f, sender, at, campaign_id, typed):
+    """Remember who sent what to whom. The email has already gone, so a failure here is only reported."""
+    list_name = list_count = None
+    if campaign_id:
+        try:
+            chosen = next((l for l in contact_lists() if str(l["id"]) == f["list_id"]), None)
+            list_name, list_count = (chosen["name"], chosen["count"]) if chosen else (None, None)
+        except BrevoError:
+            pass
+    try:
+        run("""insert into email_sends (sent_by, sender, subject, list_id, list_name, list_count, typed_emails,
+                                        scheduled_for, campaign_id, content)
+               values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (session["name"], f"{sender['name']} <{sender['email']}>", f["subject"],
+             int(f["list_id"]) if campaign_id else None, list_name, list_count, typed, at, campaign_id,
+             json.dumps({k: f[k] for k in FIELDS if k not in ("extra_emails", "sender_id")})))
+        return True
+    except Exception:
+        logging.exception("Could not save the bulk email to email_sends")
+        return False
 
 
 @bp.route("/")
@@ -217,7 +253,7 @@ def submit():
         flash(f"Type at most {MAX_EXTRA} addresses. For more, put them on a Brevo list.", "error")
         return show_page(f, 400)
     at, _ = send_time(f)
-    done = []
+    done, campaign_id, typed = [], None, []
     try:
         if f["list_id"]:
             stamp = datetime.now(EAT).strftime("%d %b %Y %H:%M")
@@ -227,12 +263,18 @@ def submit():
             done.append(f"the Brevo list (campaign number {campaign_id})")
         if extra:
             send_html(f["subject"], sender, build_email(f), extra, scheduled_at=at)
+            typed = extra
             done.append(f"{len(extra)} typed-in address{'es' if len(extra) != 1 else ''}")
     except BrevoError as e:
         sent = (f" It was already {'scheduled' if at else 'sent'} to {done[0]}, so don't send again to the list."
                 if done else "")
         flash(f"Sending failed. {e}{sent}", "error")
+        if done:
+            log_send(f, sender, at, campaign_id, typed)
         return show_page(f, 502)
+    if not log_send(f, sender, at, campaign_id, typed):
+        flash("The email went out, but it could not be added to the history below. "
+              "Run sql/migrations/012_email_sends.sql in Supabase.", "warning")
     if at:
         flash(f"\"{f['subject']}\" is scheduled for {at:%A %d %B %Y at %H:%M} (Kenya time), to {' and '.join(done)}. "
               "A list campaign can be changed or cancelled in Brevo → Campaigns until then.", "success")
@@ -240,6 +282,17 @@ def submit():
         flash(f"\"{f['subject']}\" is on its way to {' and '.join(done)}. Brevo delivers it over the next few minutes.",
               "success")
     return redirect(url_for("bulk_email.page"))
+
+
+@bp.route("/sent/<int:send_id>")
+@login_required("admin")
+def view_sent(send_id):
+    """The email exactly as it was sent, opened from the history."""
+    row = one("select content, list_id from email_sends where id = %s", (send_id,))
+    if not row:
+        abort(404)
+    content = {k: row["content"].get(k, "") for k in FIELDS}
+    return preview_response(build_email(content, name="friend", unsubscribe=bool(row["list_id"])))
 
 
 def preview_response(html):

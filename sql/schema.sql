@@ -180,6 +180,23 @@ create table event_feedback (
     unique (event_id, email)
 );
 
+-- Bulk email history (/admin/email): who sent what, when, and to whom.
+create table email_sends (
+    id            bigint generated always as identity primary key,
+    sent_at       timestamptz not null default now(),
+    sent_by       text not null,               -- the admin's name
+    sender        text not null,               -- "YPF Events <noreply@ypfkenya.org>"
+    subject       text not null,
+    list_id       integer,                     -- Brevo list, if one was chosen
+    list_name     text,
+    list_count    integer,                     -- contacts on the list when it was sent
+    typed_emails  text[] not null default '{}',
+    scheduled_for timestamptz,                 -- empty when sent straight away
+    campaign_id   integer,                     -- Brevo campaign number for a list send
+    content       jsonb not null               -- the form fields, to show the email again
+);
+create index email_sends_recent on email_sends (sent_at desc);
+
 -- The app connects with the database password, so Supabase's public API should not see these tables.
 alter table users       enable row level security;
 alter table events      enable row level security;
@@ -194,3 +211,4 @@ alter table qa_entries    enable row level security;
 alter table poster_visits enable row level security;
 alter table poster_makes  enable row level security;
 alter table event_feedback enable row level security;
+alter table email_sends    enable row level security;
