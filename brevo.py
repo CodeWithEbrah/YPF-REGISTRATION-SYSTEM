@@ -16,12 +16,20 @@ class BrevoError(Exception):
 
 
 def _post(path, payload, timeout=10):
+    return _call("POST", path, payload, timeout)
+
+
+def _get(path, timeout=10):
+    return _call("GET", path, None, timeout)
+
+
+def _call(method, path, payload, timeout):
     if not os.environ.get("BREVO_API_KEY"):
         raise BrevoError("BREVO_API_KEY is not set in the environment variables")
     request = urllib.request.Request(
         API + path,
-        data=json.dumps(payload).encode(),
-        method="POST",
+        data=json.dumps(payload).encode() if payload is not None else None,
+        method=method,
         headers={
             "api-key": os.environ["BREVO_API_KEY"],
             "user-agent": "ypf-events/1.0",  # Brevo's firewall blocks some requests with Python's default user agent
@@ -96,6 +104,64 @@ def send_template_batch(template_env_var, recipients, timeout=15):
         "messageVersions": [{"to": [{"email": email, "name": name}], "params": params}
                             for email, name, params in recipients],
     }, timeout)
+
+
+def senders():
+    """The verified senders in Brevo (Senders, Domains & Dedicated IPs): [{id, name, email, active}]."""
+    return [s for s in _get("/senders").get("senders", []) if s.get("active", True)]
+
+
+def contact_lists():
+    """Every contact list in Brevo, newest first: [{id, name, count}]."""
+    found, offset = [], 0
+    while True:
+        page = _get(f"/contacts/lists?limit=50&offset={offset}&sort=desc").get("lists") or []
+        found += [{"id": l["id"], "name": l["name"],
+                   "count": l.get("uniqueSubscribers", l.get("totalSubscribers", 0))} for l in page]
+        if len(page) < 50 or offset >= 500:
+            return found
+        offset += 50
+
+
+def send_campaign(name, subject, sender, html, list_id, preview_text="", scheduled_at=None):
+    """Create an email campaign for one list and send it straight away, or at scheduled_at (a datetime with a
+    time zone). What you would do by hand in Brevo.
+
+    Returns the campaign id. Brevo sends in the background and leaves out unsubscribed and blocked contacts.
+    A scheduled campaign can be changed or cancelled in Brevo → Campaigns until it goes out.
+    """
+    payload = {"name": name[:255], "subject": subject, "sender": {"name": sender["name"], "email": sender["email"]},
+               "htmlContent": html, "recipients": {"listIds": [list_id]}}
+    if preview_text:
+        payload["previewText"] = preview_text
+    if scheduled_at:
+        payload["scheduledAt"] = scheduled_at.isoformat()
+    campaign_id = _post("/emailCampaigns", payload, timeout=20)["id"]
+    if scheduled_at:
+        return campaign_id
+    try:
+        _post(f"/emailCampaigns/{campaign_id}/sendNow", {}, timeout=20)
+    except BrevoError as e:
+        raise BrevoError(f"The campaign was created in Brevo (number {campaign_id}) but not sent. {e}") from e
+    return campaign_id
+
+
+def send_html(subject, sender, html, emails, scheduled_at=None, timeout=20):
+    """Send the same HTML email to each address separately (nobody sees the others), 1000 per request.
+
+    scheduled_at (a datetime with a time zone, at most 72 hours ahead: Brevo's limit) sends it later.
+    """
+    for start in range(0, len(emails), 1000):
+        payload = {
+            "sender": {"name": sender["name"], "email": sender["email"]},
+            "subject": subject,
+            "htmlContent": html,
+            "tags": ["bulk-email"],
+            "messageVersions": [{"to": [{"email": e}]} for e in emails[start:start + 1000]],
+        }
+        if scheduled_at:
+            payload["scheduledAt"] = scheduled_at.isoformat()
+        _post("/smtp/email", payload, timeout)
 
 
 def sync_attendee(attendee_id, timeout=4):

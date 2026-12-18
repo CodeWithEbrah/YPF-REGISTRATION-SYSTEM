@@ -15,6 +15,7 @@ from brevo import retry_failed_syncs
 from db import close_db, run
 from helpers import EAT, eat, load_env_file, mask_phone, message
 from routes.admin import bp as admin_bp
+from routes.bulk_email import bp as bulk_email_bp
 from routes.feedback import bp as feedback_bp, send_thanks
 from routes.gate import bp as gate_bp
 from routes.qa import bp as qa_bp
@@ -90,6 +91,7 @@ app.register_blueprint(admin_bp)
 app.register_blueprint(gate_bp)
 app.register_blueprint(qa_bp)
 app.register_blueprint(feedback_bp)
+app.register_blueprint(bulk_email_bp)
 
 
 @app.route("/")

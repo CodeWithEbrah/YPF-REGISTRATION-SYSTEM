@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% set active = 'email' %}
+{% block title %}Bulk email – YPF Events{% endblock %}
+{% block heading %}Bulk email{% endblock %}
+{% block sub %}Write an email in the YPF design and send it to a Brevo list or to any addresses{% endblock %}
+{% block body %}
+{% if brevo_error %}
+<div class="card empty-state">
+  <span class="card-icon">{{ icon('alert') }}</span>
+  <h2>Brevo could not be reached</h2>
+  <p class="muted">{{ brevo_error }}</p>
+  <a class="btn btn-primary" href="{{ url_for('bulk_email.page') }}">{{ icon('refresh') }}Try again</a>
+</div>
+{% else %}
+<script type="application/json" id="email-templates">{{ templates|tojson }}</script>
+<form method="post" action="{{ url_for('bulk_email.submit') }}" id="email-form" class="grid-2 wide-left">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+  <section class="card">
+    <div class="card-head"><h2>Message</h2></div>
+    <label>Start from
+      <select id="template-pick">
+        <option value="">Choose a ready-made message (optional)</option>
+        {% for t in templates %}<option value="{{ t.key }}">{{ t.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="hint">Fills in the fields below for you to edit. It replaces what you have typed.</p>
+
+    <label>Subject <input name="subject" value="{{ f.subject }}" maxlength="200" required></label>
+    <label>Inbox preview text <input name="preview_text" value="{{ f.preview_text }}" maxlength="200" placeholder="optional"></label>
+    <p class="hint">The short grey line shown next to the subject in the inbox.</p>
+
+    <div class="form-row">
+      <label>Banner small text <input name="eyebrow" value="{{ f.eyebrow }}" placeholder="optional, e.g. You're invited"></label>
+      <label>Banner heading <input name="heading" value="{{ f.heading }}" placeholder="optional"></label>
+    </div>
+
+    <label>Message <textarea name="body" rows="14" required>{{ f.body }}</textarea></label>
+    <p class="hint">Leave an empty line between paragraphs. <b>**two stars**</b> make text bold, web addresses become links,
+      and <b>{name}</b> becomes each person's name ("friend" when Brevo has no name). The logo, sign-off and footer are added for you.</p>
+
+    <div class="form-row">
+      <label>Button text <input name="button_text" value="{{ f.button_text }}" placeholder="optional, e.g. Get your ticket"></label>
+      <label>Button link <input name="button_link" value="{{ f.button_link }}" type="url" placeholder="https://"></label>
+    </div>
+  </section>
+
+  <div>
+    <section class="card">
+      <div class="card-head"><h2>Sender and recipients</h2></div>
+      <label>From
+        <select name="sender_id" required>
+          {% for s in senders %}
+          <option value="{{ s.id }}" {% if f.sender_id == s.id|string %}selected{% endif %}>{{ s.name }} &lt;{{ s.email }}&gt;</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if not senders %}<p class="field-error">No verified sender in Brevo. Add one under Senders, Domains &amp; Dedicated IPs.</p>{% endif %}
+
+      <label>Brevo list
+        <select name="list_id" id="list-pick">
+          <option value="">No list</option>
+          {% for l in lists %}
+          <option value="{{ l.id }}" data-count="{{ l.count }}" {% if f.list_id == l.id|string %}selected{% endif %}>{{ l.name }} ({{ l.count }} contacts, ID {{ l.id }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="hint">Sent as a Brevo campaign: people who unsubscribed are left out, and it appears in Brevo's campaign reports.</p>
+
+      <label>Other email addresses <textarea name="extra_emails" rows="4" placeholder="one@example.com, two@example.com">{{ f.extra_emails }}</textarea></label>
+      <p class="hint">Optional. Separate with commas or new lines. Each person gets their own copy.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Check and send</h2></div>
+      <button class="btn btn-block" name="action" value="preview" formtarget="_blank" formnovalidate>{{ icon('maximize') }}Preview in a new tab</button>
+      <button class="btn btn-block" name="action" value="test">{{ icon('mail') }}Send a test to me ({{ my_email }})</button>
+
+      <fieldset class="when-pick">
+        <legend>When</legend>
+        <label class="check"><input type="radio" name="when" value="now" {% if f.when != 'later' %}checked{% endif %}> <span>Send now</span></label>
+        <label class="check"><input type="radio" name="when" value="later" {% if f.when == 'later' %}checked{% endif %}> <span>Schedule for later</span></label>
+        <div id="send-at-box">
+          <label>Date and time (Kenya time) <input name="send_at" id="send-at" type="datetime-local" value="{{ f.send_at }}"></label>
+          <p class="hint">Typed-in addresses can be scheduled up to 3 days ahead; a Brevo list up to a year.</p>
+        </div>
+      </fieldset>
+      <button class="btn btn-primary btn-block btn-lg" name="action" value="send" id="send-btn">{{ icon('send') }}<span id="send-label">Send now</span></button>
+    </section>
+  </div>
+</form>
+<script src="{{ asset('/email.js') }}"></script>
+{% endif %}
+{% endblock %}

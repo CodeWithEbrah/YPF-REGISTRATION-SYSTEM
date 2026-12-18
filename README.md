@@ -22,6 +22,7 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `routes/register.py` | The public guest page `/register/<token>` |
 | `routes/admin.py` | Admin pages: guests and links, contact import, events, staff accounts |
 | `routes/feedback.py` | The feedback form, its admin results page, and the morning-after thank-you email |
+| `routes/bulk_email.py` | Bulk email: write an email in the YPF design and send it to a Brevo list or typed-in addresses |
 | `routes/gate.py` | Gate page: search, check in, undo, live count, welcome email, registering on the spot |
 | `templates/` | The HTML pages |
 | `public/` | CSS, JavaScript, `icons.svg` (line icons) and `img/` (YPF logo files), served directly by Vercel |
@@ -44,6 +45,7 @@ and they are saved to Brevo. On the night, gate staff find them by name and chec
 | `/admin/print` | Admin | Printable guest list with tick boxes, the backup if the venue internet fails |
 | `/admin/audit` | Admin | Every check-in and undo, with staff name and time |
 | `/admin/users` | Admin | Create staff/admin accounts (the system gives a one-time code), switch them off, reset passwords |
+| `/admin/email` | Admin | Bulk email: pick a sender, a ready-made or own message, a Brevo list and/or addresses; preview, test, send. A list is sent as a Brevo campaign (shows in Brevo's reports, unsubscribed people left out) |
 | `/admin/feedback` | Admin | Feedback results: a summary of every multiple-choice question, each guest's answers, the form link to copy, and a CSV download |
 | `/feedback` | Anyone with the link | The feedback form for the latest event that has taken place. Opens nothing else. One answer per email: sending again replaces it |
 | `/gate/` | Admin, staff | Search by name, Check in, Undo, live count |
@@ -97,7 +99,8 @@ The app connects with the database password only. It does not use any Supabase A
    gets it once, at about 7 AM the morning after the event (Vercel's free plan runs it some time between 7:00 and 7:59).
    An event that ended more than 3 days ago is never emailed, so adding the template late does not surprise anyone.
 
-Free plan limit: 300 emails per day (links and welcome emails together).
+Free plan limit: 300 emails per day (links, welcome emails and Bulk email together).
+The Bulk email page needs the API key to be allowed to manage campaigns (a full-access key is).
 
 ## 3. Vercel (hosting)
 
