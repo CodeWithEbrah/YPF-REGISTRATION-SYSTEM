@@ -26,16 +26,25 @@
     </label>
     <p class="hint">Fills in the fields below for you to edit. It replaces what you have typed.</p>
 
+    <label>Look
+      <select name="look">
+        <option value="ypf" {% if f.look != 'letter' %}selected{% endif %}>YPF design: green banner and dark footer</option>
+        <option value="letter" {% if f.look == 'letter' %}selected{% endif %}>Plain letter: logo, text and a quiet footer</option>
+      </select>
+    </label>
+
     <label>Subject <input name="subject" value="{{ f.subject }}" maxlength="200" required></label>
     <label>Inbox preview text <input name="preview_text" value="{{ f.preview_text }}" maxlength="200" placeholder="optional"></label>
     <p class="hint">The short grey line shown next to the subject in the inbox.</p>
 
     <div class="form-row">
-      <label>Banner small text <input name="eyebrow" value="{{ f.eyebrow }}" placeholder="optional, e.g. You're invited"></label>
+      <label>Banner small text (YPF design only) <input name="eyebrow" value="{{ f.eyebrow }}" placeholder="optional, e.g. You're invited"></label>
       <label>Banner heading <input name="heading" value="{{ f.heading }}" placeholder="optional"></label>
     </div>
 
     <label>Message <textarea name="body" rows="14" required>{{ f.body }}</textarea></label>
+    <label>Sign-off <input name="signoff" value="{{ f.signoff }}" maxlength="80" placeholder="Warm regards,"></label>
+    <p class="hint">Shown above "The YPF Team" at the end of the email.</p>
     <p class="hint">Leave an empty line between paragraphs. <b>**two stars**</b> make text bold, web addresses become links,
       and <b>{name}</b> becomes each person's name ("friend" when Brevo has no name). The logo, sign-off and footer are added for you.</p>
 

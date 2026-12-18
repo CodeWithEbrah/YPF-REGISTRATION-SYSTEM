@@ -2,7 +2,7 @@
 const form = document.getElementById("email-form");
 const templates = JSON.parse(document.getElementById("email-templates").textContent);
 const pick = document.getElementById("template-pick");
-const FIELDS = ["subject", "preview_text", "eyebrow", "heading", "body", "button_text", "button_link"];
+const FIELDS = ["look", "signoff", "subject", "preview_text", "eyebrow", "heading", "body", "button_text", "button_link"];
 
 pick.addEventListener("change", () => {
   const t = templates.find((x) => x.key === pick.value);

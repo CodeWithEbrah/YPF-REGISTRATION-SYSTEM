@@ -17,7 +17,7 @@ from helpers import EAT, clean_email, long_date
 
 bp = Blueprint("bulk_email", __name__, url_prefix="/admin/email")
 
-FIELDS = ["sender_id", "subject", "preview_text", "eyebrow", "heading", "body", "button_text", "button_link",
+FIELDS = ["sender_id", "look", "signoff", "subject", "preview_text", "eyebrow", "heading", "body", "button_text", "button_link",
           "list_id", "extra_emails", "when", "send_at"]
 NAME_TAG = '{{ contact.FIRSTNAME | default : "friend" }}'  # Brevo fills in each contact's name
 MAX_EXTRA = 1000
@@ -44,7 +44,8 @@ def build_email(f, name=NAME_TAG, unsubscribe=False):
     return render_template(
         "email_ypf.html", subject=f["subject"], preview_text=f["preview_text"], eyebrow=f["eyebrow"],
         heading=f["heading"], body=format_body(f["body"], name), button_text=f["button_text"],
-        button_link=f["button_link"], unsubscribe=unsubscribe,
+        button_link=f["button_link"], unsubscribe=unsubscribe, letter=f["look"] == "letter",
+        signoff=f["signoff"] or "Warm regards,",
     )
 
 
@@ -110,32 +111,52 @@ def premade_templates():
     ev_where = (event["venue"] or "[venue]") if event else "[venue]"
     return [
         {"key": "blank", "label": "Blank: write my own", "subject": "", "preview_text": "", "eyebrow": "", "heading": "",
-         "body": "Dear {name},\n\n", "button_text": "", "button_link": ""},
+         "body": "Dear {name},\n\n", "button_text": "", "button_link": "", "look": "ypf", "signoff": "Warm regards,"},
         {"key": "invite", "label": "Event invitation",
          "subject": f"You're invited: {ev_name}", "preview_text": f"Join us on {ev_when} at {ev_where}.",
          "eyebrow": "You're invited", "heading": ev_name,
          "body": f"Dear {{name}},\n\nWe are delighted to invite you to **{ev_name}** on **{ev_when}** at "
                  f"**{ev_where}**.\n\nIt will be an evening of inspiring conversations, meaningful connections and "
                  "great company with fellow young professionals.\n\nSeats are limited, so please confirm early.",
-         "button_text": "Get your ticket", "button_link": "https://ypfkenya.org"},
+         "button_text": "Get your ticket", "button_link": "https://ypfkenya.org", "look": "ypf", "signoff": "Warm regards,"},
         {"key": "reminder", "label": "Event reminder",
          "subject": f"Reminder: {ev_name} is coming up", "preview_text": f"{ev_when} at {ev_where}. We can't wait to see you.",
          "eyebrow": "Friendly reminder", "heading": f"{ev_name} is almost here",
          "body": f"Dear {{name}},\n\nThis is a friendly reminder that **{ev_name}** takes place on **{ev_when}** "
                  f"at **{ev_where}**.\n\nPlease arrive early for check-in and have your registration QR code ready "
                  "on your phone.\n\nWe look forward to seeing you there.",
-         "button_text": "", "button_link": ""},
+         "button_text": "", "button_link": "", "look": "ypf", "signoff": "Warm regards,"},
         {"key": "thanks", "label": "Thank you after the event",
          "subject": f"Thank you for joining us at {ev_name}", "preview_text": "It was a pleasure to host you.",
          "eyebrow": "Thank you for coming", "heading": "It was a pleasure to host you",
          "body": f"Dear {{name}},\n\nThank you for joining us at **{ev_name}**. Your presence and your energy made "
                  "the evening what it was.\n\nWe would love to hear how it went for you. It takes about 3 minutes.",
-         "button_text": "Share your feedback", "button_link": "https://register.ypfkenya.org/feedback"},
+         "button_text": "Share your feedback", "button_link": "https://register.ypfkenya.org/feedback", "look": "ypf",
+         "signoff": "With gratitude,"},
         {"key": "update", "label": "General update / announcement",
          "subject": "News from the Young Professionals Forum", "preview_text": "",
          "eyebrow": "YPF update", "heading": "What's new at YPF",
          "body": "Dear {name},\n\n[Write your news here.]\n\n[A second paragraph if you need one.]",
-         "button_text": "Learn more", "button_link": "https://ypfkenya.org"},
+         "button_text": "Learn more", "button_link": "https://ypfkenya.org", "look": "ypf", "signoff": "Warm regards,"},
+        {"key": "year_end", "label": "End of year: thank you and festive greetings (plain letter)", "look": "letter",
+         "subject": "Thank you for 2026, and season's greetings from YPF",
+         "preview_text": "Our thanks for a year of events together, and our warm wishes for Christmas and 2027.",
+         "eyebrow": "", "heading": "", "button_text": "", "button_link": "",
+         "signoff": "With gratitude and warm wishes,",
+         "body": "Dear {name},\n\n"
+                 "As 2026 comes to a close, we want to say thank you.\n\n"
+                 "To our members, partners, speakers and organisers: every webinar, every gathering and every event "
+                 "we held this year happened because of you. You gave your time, your ideas and your energy, and "
+                 "you turned up again and again. Many of you also worked behind the scenes, planning, coordinating "
+                 "and volunteering so that each event ran well. You are the reason the Young Professionals Forum "
+                 "keeps growing as a place where young professionals learn, connect and grow together.\n\n"
+                 "Thank you for your commitment to YPF and to the vision we share.\n\n"
+                 "As we enter the festive season, we wish you and your loved ones a **Merry Christmas** and a "
+                 "**Happy New Year 2027**. We hope the holidays bring you rest, joy and time with the people who "
+                 "matter most to you.\n\n"
+                 "We are already planning for the year ahead, and there is a lot to look forward to: more events, "
+                 "more conversations and more chances to grow together. We can't wait to share it with you.\n\n"
+                 "See you in 2027!"},
     ]
 
 
@@ -155,7 +176,7 @@ def show_page(f, status=200):
 @bp.route("/")
 @login_required("admin")
 def page():
-    return show_page({**{k: "" for k in FIELDS}, "when": "now"})
+    return show_page({**{k: "" for k in FIELDS}, "when": "now", "look": "ypf", "signoff": "Warm regards,"})
 
 
 @bp.route("/", methods=["POST"])
