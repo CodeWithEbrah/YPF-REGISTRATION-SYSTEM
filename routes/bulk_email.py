@@ -7,6 +7,8 @@ the campaign shows in Brevo's reports. Typed-in addresses are sent as individual
 import json
 import logging
 import re
+
+import psycopg
 from datetime import datetime, timedelta
 
 from flask import Blueprint, abort, flash, make_response, redirect, render_template, request, session, url_for
@@ -100,8 +102,6 @@ def check(f, require_recipients):
         errors.append("Choose a Brevo list or type at least one email address.")
     if len(f["subject"]) > 200 or len(f["body"]) > 20000:
         errors.append("The subject or the message is too long.")
-    if require_recipients:
-        errors += [e for e in [send_time(f)[1]] if e]
     return errors
 
 
@@ -182,8 +182,7 @@ def history():
             """select id, sent_at, sent_by, sender, subject, list_name, list_count, typed_emails, scheduled_for,
                       campaign_id
                  from email_sends order by sent_at desc limit 100""")
-    except Exception:
-        logging.exception("Could not read email_sends")
+    except psycopg.errors.UndefinedTable:
         return None
 
 
@@ -226,6 +225,9 @@ def submit():
         return preview_response(build_email(f, name=escape(first_name), unsubscribe=bool(f["list_id"])))
 
     errors = check(f, require_recipients=action == "send")
+    at, time_error = send_time(f)  # once: checked again later, a time near the 5-minute edge would turn into "now"
+    if action == "send" and time_error:
+        errors.append(time_error)
     try:
         sender = next((s for s in senders() if str(s["id"]) == f["sender_id"]), None)
     except BrevoError as e:
@@ -252,7 +254,6 @@ def submit():
     if len(extra) > MAX_EXTRA:
         flash(f"Type at most {MAX_EXTRA} addresses. For more, put them on a Brevo list.", "error")
         return show_page(f, 400)
-    at, _ = send_time(f)
     done, campaign_id, typed = [], None, []
     try:
         if f["list_id"]:

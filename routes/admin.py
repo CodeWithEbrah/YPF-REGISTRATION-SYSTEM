@@ -405,8 +405,7 @@ def member(member_id):
         return redirect(url_for("admin.member", member_id=member_id))
     # Every ticket for this person: sent to their email, or registered with their email.
     history = all_rows(
-        """select e.name as event_name, e.date, e.is_test, t.status, t.link_sent_at, t.registered_at, t.checked_in_at,
-                  a.phone as registered_phone
+        """select e.name as event_name, e.date, e.is_test, t.status, t.link_sent_at, t.registered_at, t.checked_in_at
              from tickets t join events e on e.id = t.event_id left join attendees a on a.id = t.attendee_id
             where t.email = %s or a.email = %s
             order by e.date desc""",

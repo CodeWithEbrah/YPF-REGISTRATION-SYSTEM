@@ -95,6 +95,10 @@ def type_question(code):
                   and e.id = %(id)s and e.token_hash = %(token)s and e.status = 'typing'
             returning e.id""", values)
     if not row and text:  # a new question, or the old draft can no longer be changed (e.g. the admin removed it)
+        # Devices are made-up codes, so count new questions per network too: a script can't flood the big screen.
+        # A full hall starts far fewer than 600 questions in 10 minutes.
+        if over_limit({"qa-new:" + client_ip(): 600}):
+            return jsonify(error="Too many questions from this network. Please wait a few minutes."), 429
         row = one(
             """insert into qa_entries (pad_id, token_hash, body, status, sent_at)
                select id, %(token)s, %(text)s, %(status)s, case when %(status)s = 'sent' then now() end

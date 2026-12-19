@@ -107,7 +107,7 @@ NAME_MISMATCH = ("Feedback from this email has already been sent under another n
 
 
 def same_name(a, b):
-    return " ".join(a.split()).casefold() == " ".join(b.split()).casefold()
+    return " ".join(a.split()).lower() == " ".join(b.split()).lower()
 
 
 def earlier_response(event_id, name, email):

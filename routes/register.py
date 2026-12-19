@@ -149,12 +149,15 @@ def save_registration(ticket, name, phone):
     try:
         with get_db().transaction():
             by_email = one("select id from attendees where email = %s", (email,)) if email else None
-            by_phone = one("select id, email from attendees where phone = %s", (phone,))
+            by_phone = one("select id, email, name from attendees where phone = %s", (phone,))
             # Phone and email each identify one person, so a phone already owned by another email is refused.
             if by_phone and by_phone["email"] and email and by_phone["email"] != email:
                 return ("This phone number is already registered with a different email address. " + CONTACT_YPF), None
             # A person registered at the gate without email can't be taken over by someone typing their phone number.
             if by_phone and not by_phone["email"] and email:
+                return ("This phone number is already registered to someone else. " + CONTACT_YPF), None
+            # Nor can a guest without email take over the record of whoever owns the phone (e.g. a mistyped number).
+            if by_phone and not email and by_phone["name"].lower() != name.lower():
                 return ("This phone number is already registered to someone else. " + CONTACT_YPF), None
 
             existing = by_email or by_phone
